@@ -1,0 +1,18 @@
+rules_version = '2';
+// Deny by default. The server writes with admin rights; the browser may only read its own user document and orders.
+// Orders are never written from the browser: the price and the paid status come from the server.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+    match /orders/{id} {
+      allow read: if request.auth != null && resource.data.user == request.auth.uid;
+      allow write: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

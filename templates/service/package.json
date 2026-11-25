@@ -1,0 +1,12 @@
+{
+  "name": "my-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A small service with accounts, a database and payments in test mode. Made with connect-ai-developer.",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node tests/smoke.mjs"
+  },
+  "engines": {"node": ">=20"}
+}

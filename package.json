@@ -1,0 +1,15 @@
+{
+  "name": "connect-ai-developer",
+  "version": "0.1.0",
+  "description": "The developer employee of CONNECT AI LAB: a service with accounts, a database and payments in test mode (Toss Payments, Polar, PayPal, Stripe), a reviewer's check, and GitHub and deploys that run only when you approve.",
+  "type": "module",
+  "bin": {"connect-ai-developer": "bin/cli.mjs"},
+  "files": ["bin/", "lib/", "skill/", "templates/", "tests/", "NOTICE.md", "README.md", "README.ko.md", "LICENSE"],
+  "scripts": {"test": "node tests/run.mjs", "demo": "node bin/cli.mjs demo"},
+  "engines": {"node": ">=20"},
+  "keywords": ["ai-agent", "claude-code", "codex", "skill", "payments", "toss-payments", "polar", "paypal", "stripe", "firestore", "supabase", "github", "connect-ai-lab"],
+  "author": "AI Mentor Jay",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {"type": "git", "url": "git+https://github.com/wonseokjung/connect-ai-developer.git"},
+  "homepage": "https://github.com/wonseokjung/connect-ai-developer#readme"
+}
