@@ -34,7 +34,8 @@ export function classifyKey(value) {
   for (const [re, provider, mode, kind] of rules) if (re.test(v)) return {provider, mode, kind};
   return {provider: null, mode: 'unknown', kind: null};
 }
-export const mask = (v) => { const s = String(v || ''); const m = /^([a-z]+_(?:[a-z]+_)?)/i.exec(s); return s ? `${m ? m[1] : s.slice(0, 2)}…(${s.length})` : '(empty)'; };
+// only a known type prefix (sk_test_, test_gsk_ ...) and the length; never a character of the secret itself
+export const mask = (v) => { const s = String(v || ''); const m = /^((?:sk|rk|pk|whsec|test|live|polar|ghp|gho|github)_(?:[a-z]+_)?)/i.exec(s); return s ? `${m ? m[1] : ''}•••(${s.length})` : '(empty)'; };
 
 // throws if anything could move real money
 export function guardTestMode(env = process.env, providers = []) {

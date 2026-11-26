@@ -7,9 +7,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export async function openStore(kind = 'json', {dir = process.cwd(), env = process.env, fetch: f = globalThis.fetch} = {}) {
+export const hasSqlite = async () => { try { await import('node:sqlite'); return true; } catch { return false; } };
+
+export async function openStore(kind = 'json', {dir = process.cwd(), env = process.env, fetch: f = globalThis.fetch, strict = false} = {}) {
   if (kind === 'json') return jsonStore(path.join(dir, 'data', 'db.json'));
-  if (kind === 'sqlite') return sqliteStore(path.join(dir, 'data', 'db.sqlite'));
+  if (kind === 'sqlite') {
+    if (await hasSqlite()) return sqliteStore(path.join(dir, 'data', 'db.sqlite'), path.join(dir, 'data', 'db.json'));
+    // Node 20 (and 22 before 22.13) has no built-in SQLite. On this computer the service still opens and says so;
+    // deployed (strict) it stops, so a server never runs on a store you did not choose.
+    if (strict) throw new Error(`DB=sqlite needs Node 22.13 or newer (this is Node ${process.versions.node}).`);
+    const s = jsonStore(path.join(dir, 'data', 'db.json'));
+    s.note = `SQLite는 Node 22.13 이상에서 켜져요(지금 Node ${process.versions.node}). 그때까지는 파일(data/db.json)에 저장해요.\nNode를 올리면 다음 실행 때 그 데이터를 SQLite로 옮겨 가요.`;
+    return s;
+  }
   if (kind === 'firestore') return firestoreStore(env, f);
   if (kind === 'supabase') return supabaseStore(env, f);
   throw new Error(`unknown DB "${kind}": json, sqlite, firestore or supabase`);
@@ -30,16 +40,23 @@ export function jsonStore(file) {
   };
 }
 
-export async function sqliteStore(file) {
+export async function sqliteStore(file, fromJson = null) {
   let DatabaseSync;
   try { ({DatabaseSync} = await import('node:sqlite')); } catch { throw new Error('node:sqlite needs Node 22.13 or newer. Use DB=json, or update Node.'); }
   fs.mkdirSync(path.dirname(file), {recursive: true});
+  const fresh = !fs.existsSync(file);
   const db = new DatabaseSync(file);
   const made = new Set();
   const ensure = (table) => {
     if (!/^[a-z_]+$/.test(table)) throw new Error('bad table name');
     if (!made.has(table)) { db.exec(`CREATE TABLE IF NOT EXISTS ${table} (id TEXT PRIMARY KEY, data TEXT NOT NULL)`); made.add(table); }
   };
+  // first SQLite run after the file store (DB=json, or sqlite on an older Node): bring those rows over once
+  if (fresh && fromJson && fs.existsSync(fromJson)) {
+    const old = JSON.parse(fs.readFileSync(fromJson, 'utf8'));
+    for (const [table, rows] of Object.entries(old)) { if (!/^[a-z_]+$/.test(table)) continue; ensure(table); for (const [id, row] of Object.entries(rows)) db.prepare(`INSERT OR IGNORE INTO ${table} (id, data) VALUES (?, ?)`).run(id, JSON.stringify(row)); }
+    fs.renameSync(fromJson, fromJson + '.moved-to-sqlite');
+  }
   return {
     kind: 'sqlite',
     async get(table, id) { ensure(table); const r = db.prepare(`SELECT data FROM ${table} WHERE id = ?`).get(id); return r ? JSON.parse(r.data) : null; },

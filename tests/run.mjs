@@ -263,3 +263,29 @@ test('review fixes: granular open Firestore rules, RLS turned off later, a .env 
   const codes = check(d).findings.map((f) => f.code);
   for (const c of ['FIRESTORE_OPEN', 'RLS_MISSING', 'SECRET_IN_CODE']) assert.ok(codes.includes(c), c);
 });
+
+test('on screen: home folder, user name, GitHub account and e-mail names are hidden unless --show', async () => {
+  const {redact, hideName} = await import('../lib/privacy.mjs');
+  const home = os.homedir(), user = os.userInfo().username;
+  hideName('octo-someone');
+  const r = redact(`${home}/work/shop  ${user}  https://github.com/octo-someone/shop.git  jay@example.com`);
+  assert.ok(!r.includes(home) && r.includes('~/work/shop'));
+  if (user.length >= 3) assert.ok(!r.includes(user));
+  assert.ok(!r.includes('octo-someone') && r.includes('github.com/•••/shop.git'));
+  assert.ok(!r.includes('jay@') && r.includes('@example.com'));
+  const d = path.join(tmp('show'), 'svc'); newService(d);
+  const out = cli(['new', path.join(tmp('show2'), 'svc2')]).stdout + cli(['doctor']).stdout;
+  assert.ok(!out.includes(home), 'no home path in output');
+});
+
+test('plan card: every row the same width, account hidden, Korean counted as two columns', async () => {
+  const {printPlan} = await import('../lib/gate.mjs');
+  const {width, strip} = await import('../lib/banner.mjs');
+  const lines = [];
+  const p = {id: 'repo-abc123', title: 'new private GitHub repository my-shop', where: 'https://github.com/octo-someone/my-shop.git', lines: ['private: only you can see it.', '한글 설명 줄도 폭이 맞아야 해요'], commands: [['gh', 'repo', 'create', 'my-shop', '--private', '--source', '.', '--remote', 'origin']], expires: new Date().toISOString(), fp: {head: 'a'.repeat(40), branch: 'main'}};
+  printPlan(p, (l) => lines.push(strip(l)));
+  const ws = new Set(lines.map((l) => width(l)));
+  assert.equal(ws.size, 1, lines.join('\n'));
+  assert.ok(!lines.join('\n').includes('octo-someone'));
+  assert.ok(lines.some((l) => l.includes('gh repo create my-shop --private')));
+});

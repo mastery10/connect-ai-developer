@@ -28,7 +28,7 @@ async function call(fetchFn, url, init, what) {
 
 export const PROVIDERS = {
   mock: {
-    label: 'Mock (this computer only)', currencies: ['KRW', 'USD'], needs: ['MOCK_WEBHOOK_SECRET'],
+    short: 'mock', label: 'Mock (this computer only)', currencies: ['KRW', 'USD'], needs: ['MOCK_WEBHOOK_SECRET'],
     async createCheckout(order, {baseUrl}) { return {url: `${baseUrl}/mock-pay/${order.id}`, ref: 'mock_' + order.id}; },
     async handleReturn() { return {status: 'pending'}; },
     parseWebhook(raw, headers, {env}) {
@@ -39,7 +39,7 @@ export const PROVIDERS = {
   },
 
   stripe: {
-    label: 'Stripe Checkout (test mode)', currencies: ['KRW', 'USD'], needs: ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'],
+    short: 'Stripe', label: 'Stripe Checkout (test mode)', currencies: ['KRW', 'USD'], needs: ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'],
     async createCheckout(order, {env, baseUrl, fetch: f = fetch}) {
       const body = form({mode: 'payment', client_reference_id: order.id, success_url: `${baseUrl}/pay/return/stripe?order=${order.id}`, cancel_url: `${baseUrl}/pricing`,
         'line_items[0][quantity]': 1, 'line_items[0][price_data][currency]': order.currency.toLowerCase(), 'line_items[0][price_data][unit_amount]': minor(order.amount, order.currency), 'line_items[0][price_data][product_data][name]': order.planName, 'metadata[order_id]': order.id});
@@ -59,7 +59,7 @@ export const PROVIDERS = {
   },
 
   paypal: {
-    label: 'PayPal Checkout (sandbox)', currencies: ['USD'], needs: ['PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET'],
+    short: 'PayPal', label: 'PayPal Checkout (sandbox)', currencies: ['USD'], needs: ['PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET'],
     base: () => 'https://api-m.sandbox.paypal.com', // sandbox only, on purpose
     async token(env, f) {
       const t = await call(f, this.base() + '/v1/oauth2/token', {method: 'POST', headers: {Authorization: 'Basic ' + Buffer.from(`${env.PAYPAL_CLIENT_ID}:${env.PAYPAL_CLIENT_SECRET}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded'}, body: 'grant_type=client_credentials'}, 'PayPal token');
@@ -89,7 +89,7 @@ export const PROVIDERS = {
   },
 
   polar: {
-    label: 'Polar (sandbox)', currencies: ['USD'], needs: ['POLAR_ACCESS_TOKEN', 'POLAR_WEBHOOK_SECRET', 'POLAR_PRODUCT_ID'], // or POLAR_PRODUCT_ID_<PLAN> per plan
+    short: 'Polar', label: 'Polar (sandbox)', currencies: ['USD'], needs: ['POLAR_ACCESS_TOKEN', 'POLAR_WEBHOOK_SECRET', 'POLAR_PRODUCT_ID'], // or POLAR_PRODUCT_ID_<PLAN> per plan
     base: () => 'https://sandbox-api.polar.sh/v1', // sandbox only, on purpose
     async createCheckout(order, {env, baseUrl, fetch: f = fetch}) {
       const c = await call(f, this.base() + '/checkouts/', {method: 'POST', headers: {Authorization: `Bearer ${env.POLAR_ACCESS_TOKEN}`, 'Content-Type': 'application/json'},
@@ -108,7 +108,7 @@ export const PROVIDERS = {
   },
 
   toss: {
-    label: 'Toss Payments (test keys)', currencies: ['KRW'], needs: ['TOSS_CLIENT_KEY', 'TOSS_SECRET_KEY'],
+    short: '토스', label: 'Toss Payments (test keys)', currencies: ['KRW'], needs: ['TOSS_CLIENT_KEY', 'TOSS_SECRET_KEY'],
     // the buyer pays in Toss's own window on our /pay/toss page (client key), then comes back with paymentKey
     async createCheckout(order, {baseUrl}) { return {url: `${baseUrl}/pay/toss/${order.id}`, ref: null}; },
     async handleReturn(query, order, {env, fetch: f = fetch}) {
@@ -122,7 +122,7 @@ export const PROVIDERS = {
   },
 
   lemonsqueezy: {
-    label: 'Lemon Squeezy (test mode, existing stores only)', currencies: ['USD'], needs: ['LEMONSQUEEZY_API_KEY', 'LEMONSQUEEZY_STORE_ID', 'LEMONSQUEEZY_VARIANT_ID', 'LEMONSQUEEZY_WEBHOOK_SECRET'],
+    short: 'Lemon Squeezy', label: 'Lemon Squeezy (test mode, existing stores only)', currencies: ['USD'], needs: ['LEMONSQUEEZY_API_KEY', 'LEMONSQUEEZY_STORE_ID', 'LEMONSQUEEZY_VARIANT_ID', 'LEMONSQUEEZY_WEBHOOK_SECRET'],
     async createCheckout(order, {env, baseUrl, fetch: f = fetch}) {
       const body = {data: {type: 'checkouts', attributes: {test_mode: true, checkout_data: {custom: {order_id: order.id}}, product_options: {redirect_url: `${baseUrl}/pay/return/lemonsqueezy?order=${order.id}`}},
         relationships: {store: {data: {type: 'stores', id: String(env.LEMONSQUEEZY_STORE_ID)}}, variant: {data: {type: 'variants', id: String(perPlan(env, 'LEMONSQUEEZY_VARIANT_ID', order.plan))}}}}};

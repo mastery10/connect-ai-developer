@@ -5,7 +5,7 @@
 | DB | When | Setup |
 |---|---|---|
 | `json` | learning, one person, this computer | nothing; `data/db.json` (in `.gitignore`) |
-| `sqlite` | one server with a disk | Node 22.13+; `data/db.sqlite`. Back it up; on Cloud Run the disk is not kept between restarts, so use Firestore or Supabase there |
+| `sqlite` | one server with a disk | Node 22.13+; `data/db.sqlite`. On an older Node the service opens with the file store and prints why (deployed, it stops instead); the first SQLite run later brings the file's rows over once. Back it up; on Cloud Run the disk is not kept between restarts, so use Firestore or Supabase there |
 | `firestore` | Google Cloud / Firebase users | `firebase emulators:start` (port 8080). The kit talks to the emulator over REST. `firestore.rules` denies everything except a user reading their own user document and orders |
 | `supabase` | Postgres, SQL, dashboards | `supabase start`; `supabase db reset` runs `supabase/migrations/0001_init.sql`. RLS is on with no policies, so the browser's anon key can read nothing. The server uses the service-role key from `.env`; it never goes into a page or a `NEXT_PUBLIC_` variable |
 

@@ -60,5 +60,29 @@ try {
   r = await go(`/pay/return/mock?order=${so.id}`); assert.equal((await s.store.get('orders', so.id)).status, 'paid');
   r = await go(`/mock-pay/${so.id}`); assert.equal(r.status, 404); ok('an order is only handled by its own provider');
   assert.throws(() => guardTestMode({STRIPE_SECRET_KEY: 'sk_live_abc'}, ['stripe']), /LIVE/); assert.throws(() => guardTestMode({PAYPAL_ENV: 'live'}, ['paypal']), /sandbox/); assert.throws(() => guardTestMode({STRIPE_SECRET_KEY: 'unknown-format'}, ['stripe']), /not a test key/); ok('live keys stop the server');
+
+  // no Toss test key yet: on this computer the service still opens with mock, says why, and shows where Toss will appear
+  const t2 = fs.mkdtempSync(path.join(os.tmpdir(), 'svc-wait-'));
+  const s2 = await startServer({dir: DIR, dataDir: t2, env: {DB: 'json', PAYMENTS: 'toss', APP_NAME: 'Wait'}, port: 0, log: () => {}});
+  try {
+    assert.deepEqual(s2.providers, ['mock']); assert.equal(s2.waiting[0].id, 'toss'); assert.match(s2.notes[0], /TOSS_CLIENT_KEY, TOSS_SECRET_KEY/);
+    const pr = await (await fetch(s2.url + '/pricing')).text(); assert.match(pr, /테스트 키를 넣으면/);
+  } finally { await s2.close(); fs.rmSync(t2, {recursive: true, force: true}); }
+  await assert.rejects(startServer({dir: DIR, dataDir: os.tmpdir(), env: {DB: 'json', PAYMENTS: 'toss', K_SERVICE: 'x'}, port: 0, log: () => {}}), /toss needs TOSS_CLIENT_KEY/);
+  ok('no test key yet: opens with mock and says why; deployed, it stops');
+
+  // DB=sqlite: real SQLite on Node 22.13+, a file store with a clear note on older Node (deployed: stops)
+  const t3 = fs.mkdtempSync(path.join(os.tmpdir(), 'svc-sql-'));
+  try {
+    const {openStore, hasSqlite} = await import('../lib/store.mjs');
+    if (await hasSqlite()) {
+      fs.mkdirSync(path.join(t3, 'data')); fs.writeFileSync(path.join(t3, 'data', 'db.json'), JSON.stringify({users: {u1: {id: 'u1', email: 'a@example.com'}}}));
+      const st = await openStore('sqlite', {dir: t3}); assert.equal(st.kind, 'sqlite'); assert.equal((await st.get('users', 'u1')).email, 'a@example.com');
+    } else {
+      const st = await openStore('sqlite', {dir: t3}); assert.equal(st.kind, 'json'); assert.match(st.note, /Node 22\.13/);
+      await assert.rejects(openStore('sqlite', {dir: t3, strict: true}), /22\.13/);
+    }
+  } finally { fs.rmSync(t3, {recursive: true, force: true}); }
+  ok('DB=sqlite works on every Node: SQLite when built in, else a file and a note');
   console.log(`\n${n} passed`);
 } finally { await s.close(); fs.rmSync(tmp, {recursive: true, force: true}); }

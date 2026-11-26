@@ -24,8 +24,8 @@ Paste that line into your agent's chat (Claude Code, Codex, Antigravity, Cursor)
 |---|---|
 | **The service** | Home, pricing, sign-up, log-in and an account page, ready. `npm start` and it opens; nothing to install |
 | **Payments** | Toss Payments, Polar, PayPal, Stripe, Lemon Squeezy, all in test mode. A built-in mock lets you try the whole flow before you have any key |
-| **Payment safety** | The server sets the price. Webhook signatures are checked, each event counts once, and a wrong amount is never marked paid. With a live key in `.env` the server will not even start |
-| **Database** | A local file, SQLite, Firestore (emulator) or Supabase. Everything starts closed |
+| **Payment safety** | The server sets the price. Webhook signatures are checked, each event counts once, and a wrong amount is never marked paid. With a live key in `.env` the server will not even start. With a test key still missing, it opens on this computer with the mock payment and says which key to paste |
+| **Database** | A local file, SQLite, Firestore (emulator) or Supabase. Everything starts closed. SQLite needs Node 22.13+; on an older Node the service saves to the file instead and says so |
 | **Check** | Looks at the project like a reviewer before it leaves your computer: live keys, `.env` in git, open database rules, secrets in the page, deploy-on-push |
 | **GitHub** | New private repo, push, draft PR, issue, release, merge |
 | **Deploy** | Cloud Run, Vercel, Azure Static Web Apps, Firestore rules. Preview first |

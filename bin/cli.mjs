@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import {KIT, KIT_NAME, VERSION} from '../lib/name.mjs';
-import {banner, gold, dimmed} from '../lib/banner.mjs';
+import {banner, gold, dimmed, white, soft, para} from '../lib/banner.mjs';
+import {redact} from '../lib/privacy.mjs';
 
 // --name=value works the same as --name value
 const argv = process.argv.slice(2).flatMap((a) => (/^--[\w-]+=/.test(a) ? [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)] : [a]));
@@ -15,14 +16,20 @@ const flag = (n) => argv.includes('--' + n);
 const opt = (n, d = null) => { const i = argv.indexOf('--' + n); return i >= 0 && argv[i + 1] !== undefined && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; };
 const pos = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && argv[i - 1].startsWith('--') && VALUE_FLAGS.includes(argv[i - 1].slice(2))));
 const cmd = flag('help') || argv.includes('-h') ? 'help' : flag('version') || argv.includes('-v') ? 'version' : pos[0] || 'help';
-const log = (...a) => console.log(...a);
+const log = (...a) => console.log(...a.map((x) => (typeof x === 'string' ? redact(x) : x)));
 const here = () => path.resolve(opt('dir') && !['install-skill', 'remove-skill'].includes(cmd) ? opt('dir') : '.');
 const list = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean);
+// a path to show: relative when it is under here, else as is (the home folder becomes ~ on screen)
+const near = (p) => { const r = path.relative(process.cwd(), p); return !r ? '.' : r.startsWith('..') ? p : r; };
+const q = (p) => (/[\s"'$`\\]/.test(p) ? JSON.stringify(p) : p);
+// how hints spell the command: npx connect-ai-developer, or your own alias (CONNECT_AI_CMD=dev)
+const CMD = process.env.CONNECT_AI_CMD || `npx ${KIT_NAME}`;
 const textOpt = (n) => opt(n + '-file') ? fs.readFileSync(opt(n + '-file'), 'utf8') : opt(n, '');
 
 function hello() {
   log(banner());
-  log('  ' + 'Your AI developer. ' + gold('Service, payments in test mode, database, GitHub and deploys, each step approved by you.') + dimmed('  AI 개발 직원'));
+  log('  ' + white('Your AI developer.') + '  ' + gold('A web service with test payments, a database, GitHub and deploys.'));
+  log('  ' + gold('GitHub and deploys run only after your OK.') + dimmed('   AI 개발 직원'));
   log('');
 }
 
@@ -54,6 +61,8 @@ const HELP = `
   npx ${KIT_NAME} doctor                        Node, git, gh, Stripe / Firebase / Supabase / Vercel / gcloud CLIs, skill
 
   --dir <project>   work on that folder instead of the current one
+  --show            print your home folder, user name and GitHub account as they are (hidden by default)
+  CONNECT_AI_CMD=dev   hints use your alias instead of npx ${KIT_NAME}
 `;
 
 async function confirm(plan, yes) {
@@ -68,7 +77,10 @@ async function confirm(plan, yes) {
 async function showPlan(p) {
   const {printPlan} = await import('../lib/gate.mjs');
   printPlan(p, log);
-  log(`\n  Nothing has run. To run it: ${gold(`npx ${KIT_NAME} approve ${p.id}`)}   to drop it: npx ${KIT_NAME} reject ${p.id}`);
+  log(`\n    Plan saved. Nothing has run yet.` + dimmed('  계획만 만들었어요. 승인해야 실행돼요.'));
+  log(`    run it   ${gold(`${CMD} approve ${p.id}`)}`);
+  log(dimmed(`    drop it  ${CMD} reject ${p.id}`));
+  log('');
 }
 
 async function main() {
@@ -81,8 +93,9 @@ async function main() {
       const {demo} = await import('../lib/demo.mjs');
       const r = demo({out: path.resolve(opt('out', 'connect-ai-developer-demo')), log});
       log('');
-      log(`  Try the service:  cd ${JSON.stringify(path.relative(process.cwd(), r.shop) || '.')} && npm start   then open http://127.0.0.1:3000`);
-      log(dimmed(`  Your own: npx ${KIT_NAME} new my-service --pay mock,toss`));
+      log(`  Try the service   ${white(`cd ${q(near(r.shop))} && npm start`)}`);
+      log(`                    then open ${gold('http://127.0.0.1:3000')}`);
+      log(dimmed(`  Your own: ${CMD} new my-service --pay mock,toss`));
       if (!r.smoke || !r.refused || r.good.stop) process.exitCode = 1;
       return;
     }
@@ -97,10 +110,10 @@ async function main() {
       }
       const {newService} = await import('../lib/scaffold.mjs');
       const r = newService(dest, {name: opt('name'), db: opt('db', 'json'), payments: list(opt('pay', opt('payments', 'mock'))), currency: (opt('currency', 'KRW')).toUpperCase()});
-      log(`  made     ${r.dir}`);
+      log(`  made     ${near(r.dir)}`);
       log(`  DB       ${r.db}     payments ${r.payments.join(', ')} (test mode)`);
-      if (r.missing.length) log(`  .env     put your TEST keys in: ${r.missing.join(', ')}  (you paste them; they stay in .env)`);
-      log(`\n  cd ${JSON.stringify(path.relative(process.cwd(), r.dir))} && npm start     then open http://127.0.0.1:3000`);
+      if (r.missing.length) { log(`  .env     put your TEST keys in: ${white(r.missing.join(', '))}`); log(para('           ', 'you paste them; they stay in .env. Until then npm start opens with the mock payment.', 11, dimmed)); }
+      log(`\n  ${white(`cd ${q(near(r.dir))} && npm start`)}     then open ${gold('http://127.0.0.1:3000')}`);
       log(`  npm test     sign up, payment, webhook rules, live keys refused`);
       return;
     }
@@ -110,11 +123,20 @@ async function main() {
       const sc = await import('../lib/scaffold.mjs');
       if (what === 'payments' || what === 'payment' || what === 'pay') {
         const r = sc.addPayments(here(), list(pos[2]));
-        log(`  payments ${r.payments.join(', ')}`);
-        if (r.missing.length) log(`  .env     empty lines added for: ${r.missing.join(', ')}  (TEST keys, you paste them)`);
+        log(`  payments  ${r.payments.join(', ')}`);
+        if (r.missing.length) {
+          log(`  .env      empty test-key lines added: ${white(r.missing.join(', '))}`);
+          log(para('            ', 'you paste the TEST keys yourself. Until then npm start opens with the mock payment and says so.', 12, dimmed));
+        }
         return;
       }
-      if (what === 'db') { const r = sc.addDb(here(), pos[2]); log(`  DB ${r.db}. Next: ${r.next}`); return; }
+      if (what === 'db') {
+        const r = sc.addDb(here(), pos[2]);
+        const [maj, min] = process.versions.node.split('.').map(Number);
+        if (r.db === 'sqlite' && !(maj > 22 || (maj === 22 && min >= 13))) log(para('  ', `DB sqlite. This Node (${process.versions.node}) has no SQLite yet, so npm start saves to data/db.json and says so. Node 22.13 or newer turns SQLite on, and the first run moves the data over.`, 2));
+        else log(`  DB ${r.db}. Next: ${r.next}`);
+        return;
+      }
       if (what === 'auth') { log('  Accounts are already in the starter: sign up, log in, sessions (scrypt, HttpOnly cookie, CSRF, login limit). For Next.js: new <name> --stack next (Better Auth).'); return; }
       throw new Error('add payments <ids> | add db <kind> | add auth');
     }
@@ -129,13 +151,15 @@ async function main() {
     }
     case 'providers': {
       const {PROVIDERS_INFO, CHECKED, ADVICE} = await import('../lib/providers.mjs');
-      for (const p of PROVIDERS_INFO) {
-        log(`  ${gold(p.name.padEnd(14))} ${p.fits}`);
-        log(`  ${''.padEnd(14)} fee   ${p.fee}`);
-        log(`  ${''.padEnd(14)} test  ${p.test}`);
-        for (const [k, u] of Object.entries(p.links)) log(dimmed(`  ${''.padEnd(14)} ${k.padEnd(5)} ${u}`));
+      const all = flag('all');
+      for (const p of PROVIDERS_INFO.filter((x) => all || x.id !== 'lemonsqueezy')) {
+        log(para(`  ${gold(p.name.padEnd(14))}  `, p.fits, 18, white));
+        log(para(`  ${''.padEnd(14)}  ${dimmed('fee ')}  `, p.fee, 24));
+        log(para(`  ${''.padEnd(14)}  ${dimmed('test')}  `, p.test, 24, dimmed));
+        for (const [k, u] of Object.entries(p.links)) log(dimmed(`  ${''.padEnd(14)}  ${k.padEnd(4)}  ${u}`));
+        log('');
       }
-      log(`\n  ${ADVICE}\n` + dimmed(`  Fees as published on ${CHECKED}. They change; open the fee page before you decide.`));
+      log(para('  ', ADVICE, 2, soft) + '\n' + dimmed(`  Fees as published on ${CHECKED}. They change; open the fee page before you decide.`) + (all ? '' : dimmed('\n  Lemon Squeezy (closed to new sign-ups) is in: providers --all')));
       return;
     }
     case 'stack': {
@@ -172,7 +196,7 @@ async function main() {
       const g = await import('../lib/gate.mjs');
       const id = pos[1];
       const p = g.listPending(here()).find((x) => x.id === id);
-      if (!p) throw new Error(`No pending plan ${id || ''}. See: pending`);
+      if (!p) throw new Error(`No pending plan ${id || ''}. See: ${CMD} pending`);
       g.printPlan(p, log);
       if (!(await confirm(p, flag('yes')))) { process.exitCode = 1; return; }
       g.approve(here(), id, {out: log, expect: g.planHash(p)});
@@ -204,8 +228,8 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.error(`\n  ${e.message}`);
-  if (e.check) for (const f of e.check.findings.filter((x) => x.level === 'STOP')) console.error(`  STOP  ${f.code}  ${f.file}`);
+  console.error(redact(`\n  ${e.message}`));
+  if (e.check) for (const f of e.check.findings.filter((x) => x.level === 'STOP')) console.error(redact(`  STOP  ${f.code}  ${f.file}`));
   if (process.env.DEBUG) console.error(e.stack);
   process.exitCode = 1;
 });

@@ -22,10 +22,23 @@ export async function startServer({dir = HERE, dataDir = dir, env = {...process.
   // local: this computer only. On Cloud Run (K_SERVICE) or with HOST set, listen on every interface and the given PORT.
   port = port ?? Number(env.PORT || 3000);
   host = host ?? (env.HOST || (env.K_SERVICE ? '0.0.0.0' : '127.0.0.1'));
-  const providers = String(env.PAYMENTS || 'mock').split(',').map((s) => s.trim()).filter(Boolean);
-  guardTestMode(env, providers);
-  for (const p of providers) { provider(p); const miss = missingEnv(p, env); if (miss.length) throw new Error(`${p} needs ${miss.join(', ')} in .env (test keys)`); }
-  const store = await openStore(env.DB || 'json', {dir: dataDir, env, fetch: f});
+  const wanted = String(env.PAYMENTS || 'mock').split(',').map((s) => s.trim()).filter(Boolean);
+  // a live key always stops the server. A missing TEST key does not: on this computer that provider waits
+  // (it shows up once you paste its test keys into .env) and the mock payment keeps the service usable.
+  // Deployed (Cloud Run, a https PUBLIC_URL) or with STRICT_KEYS=1, a missing key stops the server instead.
+  guardTestMode(env, wanted);
+  const strict = !!env.K_SERVICE || env.STRICT_KEYS === '1' || String(env.PUBLIC_URL || '').startsWith('https://');
+  const providers = [], waiting = [];
+  for (const p of wanted) { provider(p); const miss = missingEnv(p, env); if (!miss.length) providers.push(p); else if (p === 'mock' && !strict) { env.MOCK_WEBHOOK_SECRET = crypto.randomBytes(24).toString('base64url'); providers.push(p); } else waiting.push({id: p, missing: miss}); }
+  if (waiting.length && strict) throw new Error(waiting.map((w) => `${w.id} needs ${w.missing.join(', ')} in .env (test keys)`).join('; '));
+  if (!providers.length) { if (!env.MOCK_WEBHOOK_SECRET) env.MOCK_WEBHOOK_SECRET = crypto.randomBytes(24).toString('base64url'); providers.push('mock'); }
+  // each note: one line that says what happened, then one line that says what to do
+  // Korean particles follow the last sound of the name: 토스는 / 페이팔은
+  const batchim = {paypal: true, mock: true};
+  const nm = (id, a, b) => provider(id).short + (batchim[id] ? a : b);
+  const notes = waiting.map((w) => `${provider(w.id).short} 테스트 키가 아직 없어서 ${nm(w.id, '은', '는')} 잠깐 꺼 뒀어요. 지금은 ${providers.map((p) => (p === 'mock' ? 'mock 테스트' : provider(p).short)).join(', ')} 결제로 열려요.\n.env에 ${w.missing.join(', ')}를 붙여 넣고 다시 켜면 ${nm(w.id, '이', '가')} 나와요.`);
+  const store = await openStore(env.DB || 'json', {dir: dataDir, env, fetch: f, strict});
+  if (store.note) notes.push(store.note);
   const secure = String(env.PUBLIC_URL || '').startsWith('https://');
   const auth = makeAuth(store, {secure});
   const appName = env.APP_NAME || 'My Service';
@@ -116,10 +129,12 @@ export async function startServer({dir = HERE, dataDir = dir, env = {...process.
       if (p === '/' && req.method === 'GET') return send(res, 200, page('홈', `<section class="hero"><h1>${esc(env.HEADLINE || '여기에 서비스 한 줄 소개')}</h1><p>${esc(env.SUBLINE || '무엇을 해 주는지, 누구를 위한 건지 한 문장으로.')}</p><a class="btn big" href="/pricing">가격 보기</a></section>`, me));
 
       if (p === '/pricing' && req.method === 'GET') {
-        const cards = PLANS.map((pl) => `<div class="card"><h2>${esc(pl.name)}</h2><p>${esc(pl.blurb)}</p>${providers.map((pid) => { const cur = currencyFor(pid, env); const price = pl.price[cur]; if (price === undefined) return ''; return me
-          ? `<form method="post" action="/checkout"><input type="hidden" name="csrf" value="${esc(me.session.csrf)}"><input type="hidden" name="plan" value="${esc(pl.id)}"><input type="hidden" name="provider" value="${esc(pid)}"><button class="btn">${esc(money(price, cur))} · ${esc(provider(pid).label)}</button></form>`
-          : `<a class="btn ghost" href="/login?next=/pricing">${esc(money(price, cur))} · 로그인 후 결제</a>`; }).join('')}</div>`).join('');
-        return send(res, 200, page('가격', `<h1>가격</h1><p class="note">지금은 테스트 모드예요. 실제 돈은 나가지 않아요.</p><div class="cards">${cards}</div>`, me));
+        const main = currencyFor(providers[0], env);
+        const cards = PLANS.map((pl) => `<div class="card"><h2>${esc(pl.name)}</h2><p class="note">${esc(pl.blurb)}</p><p class="price">${esc(money(pl.price[main] ?? Object.values(pl.price)[0], pl.price[main] !== undefined ? main : Object.keys(pl.price)[0]))}</p>${providers.map((pid) => { const cur = currencyFor(pid, env); const price = pl.price[cur]; if (price === undefined) return ''; return me
+          ? `<form method="post" action="/checkout"><input type="hidden" name="csrf" value="${esc(me.session.csrf)}"><input type="hidden" name="plan" value="${esc(pl.id)}"><input type="hidden" name="provider" value="${esc(pid)}"><button class="btn">${esc(pid === 'mock' ? '테스트' : provider(pid).short)} 결제 · ${esc(money(price, cur))}</button></form>`
+          : `<a class="btn ghost" href="/login?next=/pricing">로그인 후 결제 · ${esc(money(price, cur))}</a>`; }).join('')}</div>`).join('');
+        const later = waiting.length ? `<p class="note wait">${waiting.map((w) => esc(provider(w.id).short)).join(', ')} 결제는 테스트 키를 넣으면 여기에 나와요.</p>` : '';
+        return send(res, 200, page('가격', `<h1>가격</h1><p class="note">지금은 테스트 모드예요. 실제 돈은 나가지 않아요.</p><div class="cards">${cards}</div>${later}`, me));
       }
 
       if ((p === '/signup' || p === '/login') && req.method === 'GET') {
@@ -143,7 +158,7 @@ export async function startServer({dir = HERE, dataDir = dir, env = {...process.
       if (p === '/dashboard' && req.method === 'GET') {
         if (!me) return redirect(res, '/login?next=/dashboard');
         const orders = (await store.find('orders', 'user', me.user.id)).sort((a, b) => b.created.localeCompare(a.created));
-        const label = {paid: '결제 완료', pending: '결제 대기', amount_mismatch: '금액 불일치 (확인 필요)', refused_live: '실결제 거부', failed: '실패', canceled: '취소'};
+        const label = {paid: '결제 완료 (테스트)', pending: '결제 대기', amount_mismatch: '금액 불일치 (확인 필요)', refused_live: '실결제 거부', failed: '실패', canceled: '취소'};
         const rows = orders.map((o) => `<tr><td>${esc(o.planName)}</td><td>${esc(money(o.amount, o.currency))}</td><td>${esc(provider(o.provider).label)}</td><td class="st-${esc(o.status)}">${esc(label[o.status] || o.status)}</td><td>${esc(new Date(o.created).toLocaleString('sv-SE', {timeZone: env.TIME_ZONE || 'Asia/Seoul'}).slice(0, 16))}</td></tr>`).join('');
         return send(res, 200, page('내 계정', `<h1>내 계정</h1><p>${esc(me.user.email)}</p><h2>주문</h2>${orders.length ? `<table><tr><th>상품</th><th>금액</th><th>결제</th><th>상태</th><th>시간</th></tr>${rows}</table>` : '<p class="note">아직 주문이 없어요. <a href="/pricing">가격 보기</a></p>'}`, me));
       }
@@ -167,7 +182,7 @@ export async function startServer({dir = HERE, dataDir = dir, env = {...process.
       if (p.startsWith('/mock-pay/') && providers.includes('mock')) {
         const order = await mine(p.split('/')[2]);
         if (!order || order.provider !== 'mock') return send(res, 404, page('없음', '<p>주문을 찾을 수 없어요.</p>', me));
-        if (req.method === 'GET') return send(res, 200, page('테스트 결제', `<form class="box" method="post"><h1>테스트 결제</h1><p>${esc(order.planName)} · ${esc(money(order.amount, order.currency))}</p><p class="note">이 컴퓨터 안에서만 도는 가짜 결제예요. 실제 결제창은 Stripe, PayPal, Toss 같은 곳의 테스트 화면이 대신해요.</p><input type="hidden" name="csrf" value="${esc(me.session.csrf)}"><button class="btn" name="do" value="pay">결제하기 (테스트)</button> <button class="btn ghost" name="do" value="cancel">취소</button></form>`, me));
+        if (req.method === 'GET') return send(res, 200, page('테스트 결제', `<form class="box" method="post"><h1>테스트 결제</h1><p>${esc(order.planName)} · ${esc(money(order.amount, order.currency))}</p><p class="note">이 컴퓨터 안에서만 도는 연습 결제예요. 실제 돈은 안 나가요. 토스나 Stripe 를 붙이면 그 회사의 테스트 결제창이 이 자리에 떠요.</p><input type="hidden" name="csrf" value="${esc(me.session.csrf)}"><button class="btn" name="do" value="pay">결제하기 (테스트)</button> <button class="btn ghost" name="do" value="cancel">취소</button></form>`, me));
         const form = formOf(await readBody(req)); needCsrf(form);
         if (form.do !== 'pay') { await withOrder(order.id, async (o) => { if (o.status === 'pending') { o.status = 'canceled'; await store.put('orders', o.id, o); } }); return redirect(res, '/dashboard'); }
         // the "provider" sends its signed webhook; we take the same path a real one takes
@@ -203,12 +218,21 @@ export async function startServer({dir = HERE, dataDir = dir, env = {...process.
   });
   await new Promise((ok) => server.listen(port, host, ok));
   const addr = server.address();
-  return {server, store, url: `http://${host}:${addr.port}`, close: () => new Promise((ok) => server.close(ok)), webhook};
+  return {server, store, providers, waiting, notes, url: `http://${host}:${addr.port}`, close: () => new Promise((ok) => server.close(ok)), webhook};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const tty = (!!process.stdout.isTTY || !!process.env.FORCE_COLOR) && !process.env.NO_COLOR;
+  const c = (code, t) => (tty ? `\x1b[${code}m${t}\x1b[0m` : t);
+  const gold = (t) => c('38;2;214;137;42', t), dim = (t) => c('2', t), white = (t) => c('1;38;2;245;242;235', t);
   try {
     const s = await startServer();
-    console.log(`열렸어요: ${s.url}  (DB ${s.store.kind}, 결제 ${String(process.env.PAYMENTS || 'mock')}, 테스트 모드)`);
+    const db = {json: '파일 하나 (data/db.json)', sqlite: 'SQLite (data/db.sqlite)', firestore: 'Firestore 에뮬레이터', supabase: 'Supabase'}[s.store.kind] || s.store.kind;
+    console.log('');
+    console.log(`  ${gold('●')} ${white('열렸어요')}   ${gold(s.url)}`);
+    console.log(dim(`    DB ${db} · 결제 ${s.providers.map((p) => (p === 'mock' ? 'mock (테스트)' : provider(p).short)).join(', ')} · 실제 돈은 안 나가요`));
+    for (const n of s.notes) { const [head, ...rest] = n.split('\n'); console.log(`  ${gold('!')} ${head}`); for (const r of rest) console.log(dim(`    ${r}`)); }
+    console.log(dim('    끄려면 Ctrl+C'));
+    console.log('');
   } catch (e) { console.error('시작 못 함: ' + e.message); process.exit(1); }
 }
