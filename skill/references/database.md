@@ -10,7 +10,7 @@
 | `supabase` | Postgres, SQL, dashboards | `supabase start`; `supabase db reset` runs `supabase/migrations/0001_init.sql`. RLS is on with no policies, so the browser's anon key can read nothing. The server uses the service-role key from `.env`; it never goes into a page or a `NEXT_PUBLIC_` variable |
 
 ## Going from the emulator to a real Firebase project
-The user creates the project and logs in (`firebase login`). On the server use the Firebase Admin SDK with the platform's own identity (Cloud Run service account), not a key file in the folder. Publish rules with `DEV deploy firebase --project <id>` (a plan).
+The user creates the project and logs in (`firebase login`). On the server use the Firebase Admin SDK with the platform's own identity (Cloud Run service account), not a key file in the folder. Publish rules with `DEV deploy firebase-rules --project <id>` (a plan). For every other store, see `storage.md`.
 
 ## Rules
 - Deny by default. Open one thing at a time, for one page that needs it, and say it to the user.

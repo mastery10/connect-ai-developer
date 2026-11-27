@@ -39,3 +39,16 @@ export function verifyLemon(rawBody, header, secret) { return !!secret && !!head
 // our local mock provider: same scheme as Stripe, own secret
 export const verifyMock = verifyStripe;
 export const signMock = signStripe;
+
+// Paddle: header "Paddle-Signature: ts=<unix>;h1=<hex hmac of `${ts}:${body}`>" with the destination's secret key.
+// Paddle's own SDK refuses a timestamp more than 5 seconds off; so do we.
+export function verifyPaddle(rawBody, header, secret, {tolerance = 5, now = Date.now() / 1000} = {}) {
+  const parts = Object.fromEntries(String(header || '').split(';').map((kv) => kv.split('=')).filter((x) => x.length === 2).map(([k, v]) => [k.trim(), v.trim()]));
+  const sigs = String(header || '').split(';').filter((kv) => kv.trim().startsWith('h1=')).map((kv) => kv.trim().slice(3));
+  const t = Number(parts.ts);
+  if (!secret || !t || !sigs.length) return false;
+  if (Math.abs(now - t) > tolerance) return false;
+  const want = hmac(secret, `${t}:${rawBody}`);
+  return sigs.some((s) => safeEq(s, want));
+}
+export function signPaddle(rawBody, secret, t = Math.floor(Date.now() / 1000)) { return `ts=${t};h1=${hmac(secret, `${t}:${rawBody}`)}`; }

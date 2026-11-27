@@ -165,7 +165,8 @@ test('deploy plans: preview by default, private Cloud Run, keys named not sent',
   assert.deepEqual(v.commands, [['vercel', 'deploy']]);
   const c = planDeploy(d, 'cloudrun', {project: 'demo-proj'});
   const cmd = c.commands[0].join(' ');
-  assert.match(cmd, /--no-allow-unauthenticated/); assert.match(cmd, /--no-traffic/);
+  assert.match(cmd, /--no-traffic/); assert.ok(!/allow-unauthenticated/.test(cmd), 'a preview keeps the current access setting');
+  assert.match(planDeploy(d, 'cloudrun', {project: 'demo-proj', prod: true}).commands[0].join(' '), /--no-allow-unauthenticated/);
   assert.ok(!cmd.includes('abcdefgh'));
   assert.ok(c.lines.some((l) => l.includes('TOSS_SECRET_KEY')));
   assert.ok(!JSON.stringify(c).includes(fakeKey('test', 'sk', 'abcdefgh')));
@@ -183,8 +184,10 @@ test('fingerprint ignores the kit\'s own folder but sees every other change, new
 
 test('providers and stack: every fee has a source link and the date; every tool has a license', () => {
   for (const p of PROVIDERS_INFO.filter((x) => x.id !== 'mock')) { assert.ok(p.links.fees && p.links.fees.startsWith('https://'), p.id); assert.ok(p.test, p.id); }
-  for (const s of STACK) { assert.ok(/^(MIT|Apache-2\.0)$/.test(s.license), s.name); assert.ok(s.url.startsWith('https://github.com/')); }
-  const r = cli(['providers']); assert.equal(r.status, 0); assert.match(r.stdout, /2026-11-26/);
+  // what the kit uses is MIT or Apache-2.0; GPL/AGPL/unclear licences are ideas or left out
+  for (const s of STACK) { assert.ok(s.url.startsWith('https://github.com/')); if (!['idea', 'not used', 'compare only'].includes(s.use)) assert.ok(/^((MIT|Apache-2\.0)( \(\w+\))?)( \/ (MIT|Apache-2\.0)( \(\w+\))?)*$/.test(s.license), s.name); }
+  assert.ok(STACK.filter((s) => /AGPL|GPL/.test(s.license)).every((s) => s.use === 'idea' || s.use === 'not used'));
+  const r = cli(['providers']); assert.equal(r.status, 0); assert.match(r.stdout, /2026-11-27/);
 });
 
 test('demo runs end to end on this computer', () => {
@@ -201,13 +204,17 @@ test('help and version', () => {
   assert.equal(cli(['--version']).stdout.trim(), JSON.parse(fs.readFileSync(path.join(KIT, 'package.json'), 'utf8')).version);
 });
 
-test('approve without a terminal and without --yes runs nothing', () => {
+test('approve without a terminal runs nothing; --yes needs the code on the plan card', () => {
   const d = path.join(tmp('noyes'), 'svc'); newService(d); git(d, 'init', '-q', '-b', 'main'); git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'one');
   const p = makePlan(d, {kind: 'run', title: 't', where: 'here', commands: [[process.execPath, '-e', "require('fs').writeFileSync('ran.txt','1')"]]});
   const r = spawnSync(process.execPath, [path.join(KIT, 'bin', 'cli.mjs'), 'approve', p.id, '--dir', d], {encoding: 'utf8', input: ''});
   assert.equal(r.status, 1);
   assert.ok(!fs.existsSync(path.join(d, 'ran.txt')));
-  const r2 = spawnSync(process.execPath, [path.join(KIT, 'bin', 'cli.mjs'), 'approve', p.id, '--dir', d, '--yes'], {encoding: 'utf8'});
+  const cli = (...a) => spawnSync(process.execPath, [path.join(KIT, 'bin', 'cli.mjs'), 'approve', p.id, '--dir', d, ...a], {encoding: 'utf8'});
+  assert.equal(cli('--yes').status, 1, '--yes alone is not enough');
+  assert.equal(cli('--yes', '--code', 'zzzzzz').status, 1, 'a wrong code runs nothing');
+  assert.ok(!fs.existsSync(path.join(d, 'ran.txt')));
+  const r2 = cli('--yes', '--code', planHash(p).slice(0, 6));
   assert.equal(r2.status, 0, r2.stdout + r2.stderr);
   assert.ok(fs.existsSync(path.join(d, 'ran.txt')));
 });
@@ -289,3 +296,4 @@ test('plan card: every row the same width, account hidden, Korean counted as two
   assert.ok(!lines.join('\n').includes('octo-someone'));
   assert.ok(lines.some((l) => l.includes('gh repo create my-shop --private')));
 });
+import './v02.mjs';

@@ -1,5 +1,5 @@
 // Prices live here, on the server. The page only sends a plan id, never an amount.
-// Polar and Lemon Squeezy keep the price on their product: make it the same number as here,
+// Polar, Paddle and Lemon Squeezy keep the price on their product: make it the same number as here,
 // or the webhook amount will not match and the order stays unpaid (that is the point).
 export const PLANS = [
   {id: 'starter', name: 'Starter', blurb: '혼자 시작할 때', price: {KRW: 9900, USD: 9}},
@@ -9,7 +9,7 @@ export const PLANS = [
 // which currency each provider charges in this starter
 export function currencyFor(providerId, env = process.env) {
   if (providerId === 'toss') return 'KRW';
-  if (['paypal', 'polar', 'lemonsqueezy'].includes(providerId)) return 'USD';
+  if (['paypal', 'polar', 'paddle', 'lemonsqueezy'].includes(providerId)) return 'USD';
   return (env.CURRENCY || 'KRW').toUpperCase();
 }
 

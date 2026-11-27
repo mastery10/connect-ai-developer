@@ -1,10 +1,11 @@
 // Payments in test mode: one shape for every provider.
 //   createCheckout(order)  -> {url, ref}          where to send the buyer
 //   handleReturn(query, order) -> {status, ...}  when the buyer comes back (Toss confirms, PayPal captures here)
-//   parseWebhook(raw, headers) -> {ok, eventId, orderId, status, amount, currency}
+//   parseWebhook(raw, headers, {env, fetch}) -> {ok, eventId, orderId, status, amount, currency}   (may be async)
+// Toss and PayPal webhooks are not trusted by their body: the server asks the provider's own API about the payment.
 // The server decides the price (lib/plans.mjs). The amount the provider reports must equal the order, or nothing is marked paid.
 import crypto from 'node:crypto';
-import {verifyStripe, verifyStandard, verifyLemon, verifyMock} from '../webhooks.mjs';
+import {verifyStripe, verifyStandard, verifyLemon, verifyMock, verifyPaddle} from '../webhooks.mjs';
 
 // a per-plan setting wins over the shared one: POLAR_PRODUCT_ID_PRO, then POLAR_PRODUCT_ID
 const perPlan = (env, key, plan) => env[`${key}_${String(plan || '').toUpperCase()}`] || env[key];
@@ -85,7 +86,20 @@ export const PROVIDERS = {
       if (c.purchase_units?.[0]?.custom_id && c.purchase_units[0].custom_id !== order.id) return {status: 'pending', reason: 'PayPal order belongs to another order'};
       return {status: c.status === 'COMPLETED' && cap?.status === 'COMPLETED' ? 'paid' : 'pending', amount: Number(cap?.amount?.value), currency: cap?.amount?.currency_code, ref: cap?.id};
     },
-    parseWebhook() { return {ok: false, reason: 'PayPal is confirmed by the server-side capture on return; webhooks are not used in this starter'}; },
+    // optional: a webhook (PAYMENT.CAPTURE.COMPLETED) catches a buyer who paid but never came back.
+    // PayPal checks its own signature for us (verify-webhook-signature); without PAYPAL_WEBHOOK_ID nothing is accepted.
+    async parseWebhook(raw, headers, {env, fetch: f = fetch}) {
+      if (!env.PAYPAL_WEBHOOK_ID) return {ok: false, reason: 'set PAYPAL_WEBHOOK_ID to accept PayPal webhooks'};
+      const h = (k) => headers[k] ?? headers[k.toLowerCase()];
+      let event; try { event = JSON.parse(raw); } catch { return {ok: false}; }
+      const tok = await this.token(env, f);
+      const v = await call(f, this.base() + '/v1/notifications/verify-webhook-signature', {method: 'POST', headers: {Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json'},
+        body: JSON.stringify({auth_algo: h('paypal-auth-algo'), cert_url: h('paypal-cert-url'), transmission_id: h('paypal-transmission-id'), transmission_sig: h('paypal-transmission-sig'), transmission_time: h('paypal-transmission-time'), webhook_id: env.PAYPAL_WEBHOOK_ID, webhook_event: event})}, 'PayPal verify');
+      if (v.verification_status !== 'SUCCESS') return {ok: false};
+      if (event.event_type !== 'PAYMENT.CAPTURE.COMPLETED') return {ok: true, eventId: event.id, ignore: true};
+      const r = event.resource || {};
+      return {ok: true, eventId: event.id, orderId: r.custom_id, status: r.status === 'COMPLETED' ? 'paid' : 'pending', amount: Number(r.amount?.value), currency: r.amount?.currency_code};
+    },
   },
 
   polar: {
@@ -118,11 +132,42 @@ export const PROVIDERS = {
       // DONE only. A virtual account (WAITING_FOR_DEPOSIT) stays pending until you check it in the Toss dashboard
       return {status: p.status === 'DONE' && p.orderId === order.id ? 'paid' : 'pending', amount: p.totalAmount, currency: p.currency || 'KRW', ref: p.paymentKey};
     },
-    parseWebhook() { return {ok: false, reason: 'Toss payments are confirmed on return (server-side confirm API)'}; },
+    // optional: PAYMENT_STATUS_CHANGED webhook (a buyer who paid but closed the window, a virtual account deposit).
+    // The body is only a hint: we look the payment up with the Toss API (secret key) and use what Toss says.
+    async parseWebhook(raw, headers, {env, fetch: f = fetch}) {
+      let e; try { e = JSON.parse(raw); } catch { return {ok: false}; }
+      if (e.eventType !== 'PAYMENT_STATUS_CHANGED') return {ok: true, eventId: 'toss_' + crypto.createHash('sha256').update(raw).digest('hex').slice(0, 24), ignore: true};
+      const key = e.data && e.data.paymentKey;
+      if (!key || !/^[\w-]{6,200}$/.test(key)) return {ok: false};
+      const p = await call(f, `https://api.tosspayments.com/v1/payments/${encodeURIComponent(key)}`, {headers: {Authorization: 'Basic ' + Buffer.from(`${env.TOSS_SECRET_KEY}:`).toString('base64')}}, 'Toss lookup');
+      return {ok: true, eventId: `toss_${p.paymentKey}_${p.status}`, orderId: p.orderId, ref: p.paymentKey, status: p.status === 'DONE' ? 'paid' : 'pending', amount: p.totalAmount, currency: p.currency || 'KRW'};
+    },
+  },
+
+  paddle: {
+    short: 'Paddle', label: 'Paddle Billing (sandbox)', currencies: ['USD'], needs: ['PADDLE_API_KEY', 'PADDLE_WEBHOOK_SECRET', 'PADDLE_PRICE_ID'], // or PADDLE_PRICE_ID_<PLAN>
+    base: () => 'https://sandbox-api.paddle.com', // sandbox only, on purpose
+    // a transaction for the plan's Paddle price; Paddle returns its checkout link (set a default payment link in the sandbox dashboard first)
+    async createCheckout(order, {env, fetch: f = fetch}) {
+      const t = await call(f, this.base() + '/transactions', {method: 'POST', headers: {Authorization: `Bearer ${env.PADDLE_API_KEY}`, 'Content-Type': 'application/json'},
+        body: JSON.stringify({items: [{price_id: perPlan(env, 'PADDLE_PRICE_ID', order.plan), quantity: 1}], custom_data: {order_id: order.id}})}, 'Paddle transaction');
+      const url = t.data?.checkout?.url;
+      if (!url) throw new Error('Paddle did not return a checkout link. Set a default payment link in the Paddle sandbox (Checkout settings).');
+      return {url, ref: t.data.id};
+    },
+    async handleReturn() { return {status: 'pending'}; }, // the webhook is the truth
+    parseWebhook(raw, headers, {env}) {
+      if (!verifyPaddle(raw, headers['paddle-signature'], env.PADDLE_WEBHOOK_SECRET)) return {ok: false};
+      const e = JSON.parse(raw);
+      if (e.event_type !== 'transaction.completed' && e.event_type !== 'transaction.paid') return {ok: true, eventId: e.event_id, ignore: true};
+      const d = e.data || {};
+      // before tax: Paddle is the merchant of record and adds tax on its own checkout
+      return {ok: true, eventId: e.event_id, orderId: d.custom_data?.order_id, ref: d.id, status: ['paid', 'completed'].includes(d.status) ? 'paid' : 'pending', amountMinor: d.details?.totals?.subtotal, currency: String(d.currency_code || '').toUpperCase()};
+    },
   },
 
   lemonsqueezy: {
-    short: 'Lemon Squeezy', label: 'Lemon Squeezy (test mode, existing stores only)', currencies: ['USD'], needs: ['LEMONSQUEEZY_API_KEY', 'LEMONSQUEEZY_STORE_ID', 'LEMONSQUEEZY_VARIANT_ID', 'LEMONSQUEEZY_WEBHOOK_SECRET'],
+    short: 'Lemon Squeezy', label: 'Lemon Squeezy (test mode, existing stores only, ends 2027-03-31)', currencies: ['USD'], needs: ['LEMONSQUEEZY_API_KEY', 'LEMONSQUEEZY_STORE_ID', 'LEMONSQUEEZY_VARIANT_ID', 'LEMONSQUEEZY_WEBHOOK_SECRET'],
     async createCheckout(order, {env, baseUrl, fetch: f = fetch}) {
       const body = {data: {type: 'checkouts', attributes: {test_mode: true, checkout_data: {custom: {order_id: order.id}}, product_options: {redirect_url: `${baseUrl}/pay/return/lemonsqueezy?order=${order.id}`}},
         relationships: {store: {data: {type: 'stores', id: String(env.LEMONSQUEEZY_STORE_ID)}}, variant: {data: {type: 'variants', id: String(perPlan(env, 'LEMONSQUEEZY_VARIANT_ID', order.plan))}}}}};

@@ -1,15 +1,68 @@
 {
   "name": "connect-ai-developer",
-  "version": "0.1.0",
-  "description": "The developer employee of CONNECT AI LAB: a service with accounts, a database and payments in test mode (Toss Payments, Polar, PayPal, Stripe), a reviewer's check, and GitHub and deploys that run only when you approve.",
+  "version": "0.2.0",
+  "description": "The AI developer employee of CONNECT AI LAB: you pick payments (Toss Payments, Polar, Paddle, PayPal, Stripe), storage (22 record stores, 8 file stores) and a host (13) from cards with sourced facts; it connects them, puts the code on GitHub (private or public), deploys, and checks on it weekly. Pushes and deploys run only when you approve.",
   "type": "module",
-  "bin": {"connect-ai-developer": "bin/cli.mjs"},
-  "files": ["bin/", "lib/", "skill/", "templates/", "tests/", "NOTICE.md", "README.md", "README.ko.md", "LICENSE"],
-  "scripts": {"test": "node tests/run.mjs", "demo": "node bin/cli.mjs demo"},
-  "engines": {"node": ">=20"},
-  "keywords": ["ai-agent", "claude-code", "codex", "skill", "payments", "toss-payments", "polar", "paypal", "stripe", "firestore", "supabase", "github", "connect-ai-lab"],
+  "bin": {
+    "connect-ai-developer": "bin/cli.mjs"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "skill/",
+    "templates/",
+    "tests/",
+    "NOTICE.md",
+    "README.md",
+    "README.ko.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node tests/run.mjs",
+    "demo": "node bin/cli.mjs demo"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "ai-agent",
+    "claude-code",
+    "codex",
+    "skill",
+    "payments",
+    "toss-payments",
+    "polar",
+    "paddle",
+    "paypal",
+    "stripe",
+    "storage",
+    "postgres",
+    "firestore",
+    "supabase",
+    "s3",
+    "r2",
+    "unstorage",
+    "github",
+    "deploy",
+    "cloud-run",
+    "vercel",
+    "dependabot",
+    "connect-ai-lab"
+  ],
   "author": "AI Mentor Jay",
   "license": "SEE LICENSE IN LICENSE",
-  "repository": {"type": "git", "url": "git+https://github.com/wonseokjung/connect-ai-developer.git"},
-  "homepage": "https://github.com/wonseokjung/connect-ai-developer#readme"
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wonseokjung/connect-ai-developer.git"
+  },
+  "homepage": "https://github.com/wonseokjung/connect-ai-developer#readme",
+  "devDependencies": {
+    "@aws-sdk/client-s3": "3.1178.0",
+    "@aws-sdk/s3-request-presigner": "3.1178.0",
+    "@electric-sql/pglite": "0.5.17",
+    "@google-cloud/storage": "8.4.0",
+    "db0": "0.4.2",
+    "flydrive": "2.2.0",
+    "unstorage": "1.17.6"
+  }
 }

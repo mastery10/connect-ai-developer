@@ -7,13 +7,13 @@
 
 # connect-ai-developer
 
-**AI 개발 직원이에요. 한 문장 주면 가입, 로그인, 가격 페이지, DB, 결제까지 붙은 서비스를 만들어요. 결제는 테스트 모드로만 돌고, 깃허브에 올리거나 배포하는 건 여러분들이 "좋아" 하실 때만 해요.**
+**AI 개발 직원이에요. 한 문장 주면 가입, 로그인, 가격 페이지, DB, 결제까지 붙은 서비스를 만들어요. 결제사, 저장공간, 배포할 곳은 공식 페이지에서 읽은 내용을 읽은 날짜랑 같이 카드로 보여 드려요. 고르는 건 여러분들이에요. 고르면 연결하고, 깃허브에 비공개나 공개로 올리고, 배포하고, 매주 점검까지 해요. 결제는 테스트 모드로만 돌고, 올리거나 배포하는 건 여러분들이 "좋아" 하실 때만 해요.**
 
 ```bash
 npx github:wonseokjung/connect-ai-developer install-skill
 ```
 
-Claude Code, Codex, Antigravity, Cursor 채팅창에 이 한 줄 붙여 넣고 설치해 달라고 하세요. 그다음에 새 채팅에서 이렇게 말해 보시면 돼요. "토스 테스트 결제 붙은 작은 서비스 하나 만들어 줘." 키트는 Node.js 20 이상만 있으면 돌아가요. npm 패키지도 필요 없어요. 결제사 테스트 키, GitHub, 배포 계정은 쓸 때 여러분들 걸로 연결하시면 돼요.
+Claude Code, Codex, Antigravity, Cursor 채팅창에 이 한 줄 붙여 넣고 설치해 달라고 하세요. 그다음에 새 채팅에서 이렇게 말해 보시면 돼요. "토스 테스트 결제 붙은 작은 서비스 하나 만들어 줘." Node.js 20 이상만 있으면 돼요. 기본 서비스는 따로 설치할 게 없어요. 클라우드 DB나 파일 저장소를 고르면 그거에 필요한 것만 버전 맞춰서 넣어 드려요. 결제사 테스트 키, GitHub, 배포 계정은 쓸 때 여러분들 걸로 연결하시면 돼요.
 
 <p align="center"><img src="docs/shots/service.jpg" width="100%" alt="만들어진 서비스의 가격 페이지와 내 계정 화면"></p>
 <p align="center"><sub>데모로 만든 서비스예요. 왼쪽이 가격 페이지, 오른쪽이 주문 내역. 금액이 안 맞는 결제는 결제 완료로 안 넘어가요.</sub></p>
@@ -22,14 +22,13 @@ Claude Code, Codex, Antigravity, Cursor 채팅창에 이 한 줄 붙여 넣고 �
 
 | | |
 |---|---|
-| **서비스 뼈대** | 첫 화면, 가격, 가입, 로그인, 내 계정까지 들어 있는 서비스를 바로 만들어요. 설치할 것 없이 `npm start` 하면 열려요 |
-| **결제** | 토스페이먼츠, Polar, PayPal, Stripe, Lemon Squeezy. 전부 테스트 모드예요. 키 없이도 돌려 볼 수 있게 mock 결제도 같이 들어 있거든요 |
-| **결제 안전장치** | 가격은 서버가 정해요. 웹훅 서명 확인하고, 같은 이벤트는 한 번만 처리하고, 금액이 다르면 결제 완료로 안 바꿔요. 실결제 키를 넣으면 서버가 아예 안 켜져요. 테스트 키가 아직 없으면 이 컴퓨터에서는 mock 결제로 열리고, 어떤 키를 넣으면 되는지 한 줄로 알려 줘요 |
-| **DB** | 파일 하나, SQLite, Firestore(에뮬레이터), Supabase. 기본은 다 막아 두고 시작해요. SQLite 는 Node 22.13 이상이 필요해요. 그 전 버전이면 파일에 저장하고 그렇다고 알려 줘요 |
-| **점검** | 올리기 전에 한 번 점검해요. 실결제 키, Git에 들어간 .env, 열려 있는 DB 규칙, 페이지에 박힌 비밀 키, push 하면 바로 배포되는 설정 |
-| **깃허브** | 비공개 저장소 만들기, 푸시, 초안 PR, 이슈, 릴리스, 병합 |
-| **배포** | Cloud Run, Vercel, Azure Static Web Apps, Firestore 규칙. 프리뷰부터요 |
-| **결제사 비교** | 수수료를 각 회사 공식 요금 페이지 링크랑 같이 보여 줘요. 원화 카드는 토스, 해외 디지털 상품은 Polar부터 보시면 돼요 |
+| **고르는 건 여러분들, 연결은 직원이** | `setup` 이 네 가지만 물어봐요. 뭘 파는지, 누구한테 파는지, 예산, 어디서 돌릴지요. 그다음에 결제, 기록(DB), 파일 카드를 보여 드려요. 카드마다 공식 페이지에서 읽은 사실이랑 그 링크, 읽은 날짜가 붙어 있어요. 결제는 여러 개 같이 골라도 돼요 |
+| **결제** | 토스페이먼츠, Polar, Paddle, PayPal, Stripe, Lemon Squeezy(신규 가입 막힘, 2027-03-31 종료). 전부 테스트 모드예요. 키 없이도 연습해 볼 수 있게 가짜 결제(mock)도 같이 넣어 뒀거든요 |
+| **저장공간** | 기록(DB) 22곳, 파일 8곳이에요. 같은 표준끼리 묶어 놨거든요. 그래서 같은 표준 안에서 옮길 땐 `.env` 한 줄만 바꾸면 돼요. Postgres 쪽은 이 컴퓨터 안의 PGlite, 내 서버, Supabase, Neon, Cloud SQL, RDS. MySQL, SQLite, Turso 도 있고요. 문서형, 키값형은 Firestore, MongoDB / Atlas, Redis / Upstash, Cosmos DB, Azure Table, Cloudflare KV. 파일은 내 컴퓨터, Cloudflare R2, Backblaze B2, S3, Supabase Storage, Firebase Storage, Google Cloud Storage, Azure Blob 이에요. [unstorage](https://github.com/unjs/unstorage), [db0](https://github.com/unjs/db0), [FlyDrive](https://github.com/flydrive-js/core), [PGlite](https://github.com/electric-sql/pglite) 같은 오픈소스로 만들었어요. Firestore 랑 Firebase Storage 는 아직 에뮬레이터에서만 돌아요 |
+| **처음부터 막아 둬요** | Firestore 랑 Storage 규칙은 기본이 다 막힘이에요. Postgres 표에는 RLS(표마다 접근 제한)를 켜고, 파일 버킷은 비공개예요. `.env` 템플릿에는 키 이름만 있어요. 가격은 서버가 정하고, 결제사가 보내는 알림(웹훅)은 서명을 확인해요. 금액이 다르면 결제 완료로 안 바꾸고, 실결제 키 넣으면 서버가 아예 안 켜져요 |
+| **깃허브** | `github create --private`(공개는 `--public`). README, `.gitignore`, 자동 테스트(CI, Node 20/22/24), 패키지 업데이트 알림(Dependabot), 주간 점검, 원하면 코드 보안 검사(CodeQL)까지 넣어요. `.env` 는 빼고 커밋한 다음에, 저장소 만들기랑 올리기(푸시)를 계획 하나로 보여 드려요. 브랜치 보호도 따로 계획으로 보여 드리고요 |
+| **배포** | 13곳이에요. Cloud Run, Vercel, Netlify, Cloudflare Pages, Firebase Hosting, Azure Static Web Apps, Azure App Service, AWS Amplify, Fly.io, Railway, Render, 내 서버의 Coolify, Dokku. `deploy` 하면 이 프로젝트에 맞는 3곳을 보여 드려요. 무료 한도, 서울 리전 있는지, 비밀 키는 어떻게 넣는지, 되돌리는 법까지요. Dockerfile 이랑 GitHub Actions 배포 파일도 써 줘요. 이 배포 파일을 올려 두면 그다음부터는 main 에 올릴 때마다 테스트 통과한 것만 배포돼요. 처음엔 미리보기(프리뷰)부터 하고, 되돌릴 때도 계획을 먼저 보여 드려요 |
+| **매주 점검** | `care` 하면 최신 코드 받고(pull), 설치하고, 테스트 돌리고, `npm audit`, 점검, 실패한 Actions, 열린 이슈, 배포된 사이트 `/health` 까지 봐요. 보고서는 키랑 폴더 이름 가리고 남겨요. 고칠 게 있으면 `care fix` 로 새 브랜치에서 고치고 테스트 돌린 다음에, 올리기랑 초안 PR 을 계획으로 보여 드려요. 병합은 여러분들이 하시는 거예요 |
 
 ## 올리기 전에 꼭 물어봐요
 
@@ -40,9 +39,13 @@ Claude Code, Codex, Antigravity, Cursor 채팅창에 이 한 줄 붙여 넣고 �
 ## 절대 안 하는 것
 
 - 실결제. 테스트 키만 써요. 실결제로 넘어가는 건 여러분들이 직접 하시는 거예요.
-- 로그인, 회원가입, 키 입력. 키는 여러분들이 `.env` 에 직접 붙여 넣어요. 채팅에도 코드에도 안 남겨요.
-- 강제 푸시, 보호 규칙 건너뛰는 병합, 저장소 삭제.
+- 여러분들 대신 결제사, 클라우드, 배포 사이트에 로그인하거나 가입하거나 키 입력하는 것. 키는 여러분들이 `.env` 에 직접 붙여 넣어요. 채팅에도 코드에도 안 남겨요.
+- 기록을 덮어쓰는 강제 푸시, 보호 규칙 건너뛰는 병합, 저장소 삭제.
 - 커밋이랑 PR에 AI 이름 붙이기. 여러분들 이름으로, 여러분들 말로 남아요.
+
+## 주기적으로 돌리기 (내 에이전트, 내 컴퓨터)
+
+`care` 는 혼자 돌려도 괜찮아요. 이 컴퓨터에서 받고, 설치하고, 테스트만 돌리고 보고서를 `.connect-ai-dev/care/` 에 남겨요. 푸시, 병합, 배포는 안 하거든요. 내 에이전트한테 매주 돌려 달라고 하시면 돼요. 예를 들면 Claude Code 예약 작업이나 cron(정해진 시간에 돌리는 예약) 한 줄로 `npx connect-ai-developer care --dir ~/my-service` 돌리고 보고서 가져오라고요. 이 직원이 알아서 예약을 걸지는 않아요. 깃허브에는 매주 도는 점검이 이미 들어가 있어요. `weekly-check` 가 매주 월요일에 점검 보고서를 이슈로 남겨요.
 
 ## 먼저 한번 해 보세요
 
@@ -50,7 +53,7 @@ Claude Code, Codex, Antigravity, Cursor 채팅창에 이 한 줄 붙여 넣고 �
 npx github:wonseokjung/connect-ai-developer demo
 ```
 
-이 컴퓨터 안에서만 돌아요. 계정도 키도 필요 없어요. 서비스 하나 만들고, 그 서비스 테스트(가입, 가짜 결제, 위조된 웹훅, 금액 틀린 웹훅, 같은 웹훅 두 번, 실결제 키)를 돌리고, 일부러 실수 심어 둔 프로젝트를 점검하고, 마지막으로 배포 계획을 만든 다음에 파일을 바꿔서 그 계획이 안 돌아가는 것까지 보여 줘요.
+이 컴퓨터 안에서만 돌아요. 계정도 키도 필요 없어요. 서비스 하나 만들고 테스트를 돌려요. 가입, 가짜 결제, 위조된 알림, 금액 틀린 알림, 같은 알림 두 번, 실결제 키까지요. 그다음에 일부러 실수 심어 둔 프로젝트를 점검해요. 마지막엔 배포 계획을 만들고 파일을 하나 바꿔요. 바뀐 걸 알아채고 그 계획을 막는 것까지 보여 줘요.
 
 <!-- team:start -->
 ## CONNECT AI LAB의 AI 직원들
@@ -58,21 +61,21 @@ npx github:wonseokjung/connect-ai-developer demo
 AI 직원을 하나씩 오픈소스로 만들고 있어요. 필요한 직원부터 데려가 쓰세요.
 
 <table>
-<tr><td width="34%" valign="top"><b>사업 해부 직원</b><br><a href="https://github.com/wonseokjung/reversebusiness"><code>reversebusiness</code></a></td><td valign="top">사업 웹사이트 주소 하나 주면 그 사업이 어떻게 돈 버는지 읽어 줘요.</td></tr>
-<tr><td width="34%" valign="top"><b>영상 편집 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-video-motion"><code>connect-ai-video-motion</code></a></td><td valign="top">내 영상을 주면 몸을 피해서 빈자리에 모션그래픽을 넣어 줘요.</td></tr>
-<tr><td width="34%" valign="top"><b>모션그래픽 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-motion"><code>connect-ai-motion</code></a></td><td valign="top">글 몇 줄 주면 모션그래픽 영상을 만들어 줘요. 찍은 영상은 없어도 돼요.</td></tr>
-<tr><td width="34%" valign="top"><b>마케팅팀</b><br><a href="https://github.com/wonseokjung/connect-ai-marketer"><code>connect-ai-marketer</code></a></td><td valign="top">내 브라우저에서 24시간 댓글, 리스닝, 업로드를 맡아요.</td></tr>
-<tr><td width="34%" valign="top"><b>글쓰기 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-writer"><code>connect-ai-writer</code></a></td><td valign="top">영상 하나 주면 플랫폼마다 내 말투로 글을 쓰고 사진까지 같이 만들어 줘요.</td></tr>
-<tr><td width="34%" valign="top"><b>XR 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-xr"><code>connect-ai-xr</code></a></td><td valign="top">한 문장 주면 메타 퀘스트에서 열리는 XR 앱을 만들어 줘요. 컴퓨터랑 폰에서도 열려요.</td></tr>
-<tr><td width="34%" valign="top"><b>총무·세무 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-accountant"><code>connect-ai-accountant</code></a></td><td valign="top">영수증, 홈택스, 카드, 통장 넣으면 월 비용표랑 세무사님께 드릴 폴더가 나와요.</td></tr>
-<tr><td width="34%" valign="top"><b>개발 직원</b> · <b>지금 보는 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-developer"><code>connect-ai-developer</code></a></td><td valign="top">한 문장 주면 가입, DB, 테스트 결제까지 붙은 서비스를 만들어요. 올리고 배포하는 건 여러분들이 좋다고 할 때만요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI 사업 해부 직원</b><br><a href="https://github.com/wonseokjung/reversebusiness"><code>reversebusiness</code></a></td><td valign="top">사업 웹사이트 주소 하나 주면 그 사업이 어떻게 돈 버는지 읽어 줘요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI 영상 편집 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-video-motion"><code>connect-ai-video-motion</code></a></td><td valign="top">내 영상을 주면 몸을 피해서 빈자리에 모션그래픽을 넣어 줘요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI 모션그래픽 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-motion"><code>connect-ai-motion</code></a></td><td valign="top">글 몇 줄 주면 모션그래픽 영상을 만들어 줘요. 찍은 영상은 없어도 돼요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI 마케팅팀</b><br><a href="https://github.com/wonseokjung/connect-ai-marketer"><code>connect-ai-marketer</code></a></td><td valign="top">내 브라우저에서 24시간 댓글, 리스닝, 업로드를 맡아요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI 글쓰기 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-writer"><code>connect-ai-writer</code></a></td><td valign="top">영상 하나 주면 플랫폼마다 내 말투로 글을 쓰고 사진까지 같이 만들어 줘요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI XR 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-xr"><code>connect-ai-xr</code></a></td><td valign="top">한 문장 주면 메타 퀘스트에서 열리는 XR 앱을 만들어 줘요. 컴퓨터랑 폰에서도 열려요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI 세무회계 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-accountant"><code>connect-ai-accountant</code></a></td><td valign="top">영수증, 홈택스, 카드, 통장 넣으면 월 비용표랑 세무사님께 드릴 폴더가 나와요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI 개발 직원</b> · <b>지금 보는 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-developer"><code>connect-ai-developer</code></a></td><td valign="top">한 문장 주면 가입, DB, 테스트 결제까지 붙은 서비스를 만들어요. 결제, 저장공간, 배포할 곳은 여러분들이 고르고, 올리고 배포하는 건 좋다고 할 때만요.</td></tr>
 </table>
 <!-- team:end -->
 ---
 
 명령은 `npx github:wonseokjung/connect-ai-developer help` 에 다 있어요. 에이전트가 따라 하는 순서는 [skill/SKILL.md](skill/SKILL.md) 에 있고요.
 
-라이선스는 MIT + Commons Clause예요. 코드는 다 공개돼 있는데, 판매는 안 되는 라이선스거든요. 내 사업에 마음껏 쓰고 고치고 나눠도 돼요. 이 친구로 만든 서비스는 온전히 여러분들 거라서 그 서비스는 팔아도 돼요. 안 되는 건 하나예요. 이 도구 자체를 돈 받고 팔거나, 값어치가 전부 또는 거의 이 도구에서 나오는 유료 서비스를 만들어 파는 거요. 같이 쓰는 오픈소스(GitHub CLI, Next.js, Better Auth, Firebase CLI, Supabase CLI, Vercel CLI, Stripe CLI)랑 어떻게 쓰는지는 [NOTICE.md](NOTICE.md) 에 있어요.
+라이선스는 MIT + Commons Clause예요. 코드는 다 공개돼 있는데, 판매는 안 되는 라이선스거든요. 내 사업에 마음껏 쓰고 고치고 나눠도 돼요. 이 친구로 만든 서비스는 온전히 여러분들 거라서 그 서비스는 팔아도 돼요. 안 되는 건 하나예요. 이 도구 자체를 돈 받고 팔거나, 값어치가 전부 또는 거의 이 도구에서 나오는 유료 서비스를 만들어 파는 거요. 어떤 오픈소스 위에 만들었는지(unstorage, db0, FlyDrive, PGlite, GitHub CLI, Dependabot, 배포 회사마다 공식 CLI 와 Action, Coolify, Dokku 등), 라이선스랑 어떻게 쓰는지는 [NOTICE.md](NOTICE.md) 와 `npx connect-ai-developer stack` 에 있어요.
 
 이런 도구를 내 AI 에이전트로 직접 만드는 법은 [비주얼 바이브코딩](https://www.aicitybuilders.com/vibecoding)에서 알려 드려요.
 

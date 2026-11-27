@@ -11,7 +11,7 @@ import {redact} from '../lib/privacy.mjs';
 
 // --name=value works the same as --name value
 const argv = process.argv.slice(2).flatMap((a) => (/^--[\w-]+=/.test(a) ? [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)] : [a]));
-const VALUE_FLAGS = ['db', 'pay', 'payments', 'name', 'currency', 'title', 'body', 'body-file', 'base', 'tag', 'notes', 'notes-file', 'label', 'branch', 'service', 'region', 'project', 'out', 'agent', 'dir', 'stack', 'description', 'method'];
+const VALUE_FLAGS = ['db', 'pay', 'payments', 'name', 'currency', 'title', 'body', 'body-file', 'base', 'tag', 'notes', 'notes-file', 'label', 'branch', 'service', 'region', 'project', 'out', 'agent', 'dir', 'stack', 'description', 'method', 'sell', 'buyers', 'storage', 'files', 'since', 'report', 'budget', 'runs', 'records', 'target', 'url', 'image', 'version-id', 'to', 'app-id', 'code'];
 const flag = (n) => argv.includes('--' + n);
 const opt = (n, d = null) => { const i = argv.indexOf('--' + n); return i >= 0 && argv[i + 1] !== undefined && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; };
 const pos = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && argv[i - 1].startsWith('--') && VALUE_FLAGS.includes(argv[i - 1].slice(2))));
@@ -35,23 +35,43 @@ function hello() {
 
 const HELP = `
   npx ${KIT_NAME} demo                          try it on this computer: a service, its tests, check, the approval gate
+  npx ${KIT_NAME} setup                         four questions, then YOU pick payments, records and files from cards with sources
+        --sell digital|subscription|physical|service  --buyers korea|world|both
+        --budget free|small|any  --runs here|google|azure|aws|cloudflare|vercel|self       (show what fits)
+        setup <folder> --pay toss,polar --records pglite --files r2      (make or change the service)
+  npx ${KIT_NAME} compare [payments|storage] [--all]   the cards, nothing chosen (--all: every option, 22 + 8 stores)
   npx ${KIT_NAME} new <folder>                  a service with sign-up, pricing, dashboard and payments in test mode
-        --db json|sqlite|firestore|supabase      --pay mock,toss,polar,paypal,stripe,lemonsqueezy   --stack next (Next.js plan)
+        --db json|sqlite|firestore|supabase|sql|kv   --files local|firebase|supabase|s3|gcs|azure   --stack next (Next.js plan)
+        --records <id> [--files <id>]   a pick from the storage cards (pglite, neon, supabase, r2 ... see compare storage --all)
+        --pay mock,toss,polar,paddle,paypal,stripe,lemonsqueezy
   npx ${KIT_NAME} add payments <ids>            add providers to a service (puts empty key lines in .env)
   npx ${KIT_NAME} add db <kind>                 switch the database (rules / migration files included)
+  npx ${KIT_NAME} add storage <id> [--files <id>]  records + files: local, firebase, supabase, r2, or any id from compare --all
   npx ${KIT_NAME} keys                          which keys are set, test or live, what is missing (values never shown)
   npx ${KIT_NAME} check                         live keys, .env in git, open DB rules, tables without RLS, secrets in the page ...
   npx ${KIT_NAME} providers                     payment providers: fits, public fees with sources, test mode
   npx ${KIT_NAME} stack                         the open source it works with, and licenses
 
   npx ${KIT_NAME} github status                 login, branch, remote, open PRs (reads only)
-  npx ${KIT_NAME} github repo-create <name>     plan: new PRIVATE repo (--public to make it public)
+  npx ${KIT_NAME} github create <name> --private|--public   README, .gitignore, CI, Dependabot, weekly check;
+                                                then ONE plan: new repo + first push (--codeql adds CodeQL)
+  npx ${KIT_NAME} github protect                plan: protect main (PRs only, CI must pass, no force push)
+  npx ${KIT_NAME} github repo-create <name>     plan: new PRIVATE repo only (--public to make it public)
   npx ${KIT_NAME} github push                   plan: push this branch (never force)
   npx ${KIT_NAME} github pr --title "..."       plan: draft PR (--body / --body-file, --base main, --ready)
   npx ${KIT_NAME} github issue --title "..."    plan: new issue (--body, --label)
   npx ${KIT_NAME} github release --tag v0.1.0   plan: release on the pushed commit (--notes / --notes-file)
   npx ${KIT_NAME} github pr-merge <number>      plan: merge only that exact PR head (--method squash|merge|rebase)
-  npx ${KIT_NAME} deploy <vercel|cloudrun|swa|firebase>   plan: preview deploy (--prod, --public, --project, --region)
+  npx ${KIT_NAME} deploy                        the top 3 hosts for this project, with facts and sources (--all: all 13)
+  npx ${KIT_NAME} deploy <host>                 Dockerfile + GitHub Actions deploy workflow, then a PREVIEW plan
+        hosts: cloudrun vercel netlify cloudflare firebase swa azure-app amplify fly railway render coolify dokku
+        --prod  --public  --project  --region  (firebase-rules: publish firestore.rules)
+  npx ${KIT_NAME} deploy rollback <host> --to <version>   plan: back to an earlier version
+
+  npx ${KIT_NAME} care                          the weekly check: pull, install, test, npm audit, failed Actions runs,
+                                                open issues; a health report, and fixes as branch + PR plans
+  npx ${KIT_NAME} care fix <n>                  make fix n on a new local branch, then plan its push + draft PR
+  npx ${KIT_NAME} care url <https://...>        the deployed address; care checks its /health each time
 
   npx ${KIT_NAME} pending                       plans waiting for you
   npx ${KIT_NAME} approve <id>                  run that plan, if nothing changed since you saw it (30 min)
@@ -65,9 +85,17 @@ const HELP = `
   CONNECT_AI_CMD=dev   hints use your alias instead of npx ${KIT_NAME}
 `;
 
-async function confirm(plan, yes) {
-  if (yes) return true;
-  if (!process.stdin.isTTY) { log(`\n  Not run: approve needs you. Type it in your terminal, or (in an agent chat) say yes and the agent adds --yes.`); return false; }
+// the store you picked added packages (db0, PGlite, FlyDrive ...): they need one npm install first
+const needsInstall = (d) => { try { const p = JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')); return Object.keys(p.dependencies || {}).length > 0 && !fs.existsSync(path.join(d, 'node_modules')); } catch { return false; } };
+
+async function confirm(plan, yes, code, hash) {
+  if (yes) {
+    // --yes alone is not enough: the code on the plan card ties the yes to the exact plan the person saw
+    if (!code) { log(`\n  Not run: --yes needs --code (the 6 letters on the plan card), so the yes is for the plan the user saw.`); return false; }
+    if (!hash.startsWith(String(code).toLowerCase())) { log(`\n  Not run: code ${code} is not this plan's code. Show the user the plan again.`); return false; }
+    return true;
+  }
+  if (!process.stdin.isTTY) { log(`\n  Not run: approve needs you. Type it in your terminal, or (in an agent chat) say yes and the agent adds --yes --code <code>.`); return false; }
   const rl = readline.createInterface({input: process.stdin, output: process.stdout});
   const a = await new Promise((ok) => rl.question(`\n  Run plan ${plan.id} now? Type yes: `, ok));
   rl.close();
@@ -77,10 +105,24 @@ async function confirm(plan, yes) {
 async function showPlan(p) {
   const {printPlan} = await import('../lib/gate.mjs');
   printPlan(p, log);
-  log(`\n    Plan saved. Nothing has run yet.` + dimmed('  계획만 만들었어요. 승인해야 실행돼요.'));
-  log(`    run it   ${gold(`${CMD} approve ${p.id}`)}`);
+  log(`\n    Plan saved. Nothing has run yet.` + dimmed('  계획만 세워 뒀어요. 여러분들이 좋다고 하셔야 실행돼요.'));
+  const {planHash} = await import('../lib/gate.mjs');
+  log(`    run it   ${gold(`${CMD} approve ${p.id}`)}` + dimmed(`   (an agent adds --yes --code ${planHash(p).slice(0, 6)} after your yes)`));
   log(dimmed(`    drop it  ${CMD} reject ${p.id}`));
   log('');
+}
+
+function printSetup(r) {
+  log(`  ${r.made ? 'made    ' : 'changed '} ${near(r.dir)}`);
+  log(`  payments ${r.payments.join(', ')} ${dimmed('(test mode)')}`);
+  log(`  records  ${r.records}  ${dimmed(`(DB=${r.db})`)}`);
+  log(`  files    ${r.filesAt}  ${dimmed(`(FILES=${r.files})`)}`);
+  if (r.closed.length) log(`  ${soft('note')}     ${r.closed.join(', ')} is closed to new sign-ups (existing stores only).`);
+  if (r.moved) log(para(`  ${soft('note')}     `, r.moved, 11, soft));
+  if (r.missing.length) { log(`  .env     put your TEST keys in: ${white(r.missing.join(', '))}`); log(para('           ', 'you paste them; they stay in .env. Until then npm start opens with the mock payment.', 11, dimmed)); }
+  if (r.next) log(`  next     ${r.next}`);
+  log(`\n  ${white(`cd ${q(near(r.dir))} && ${needsInstall(r.dir) ? 'npm install && ' : ''}npm start`)}     then open ${gold('http://127.0.0.1:3000')}`);
+  log(dimmed('  What you picked is in .connect-ai-dev/setup.json. 고르신 건 .connect-ai-dev/setup.json에 저장해 뒀어요.'));
 }
 
 async function main() {
@@ -100,6 +142,45 @@ async function main() {
       return;
     }
 
+    case 'setup': case 'compare': {
+      const st = await import('../lib/setup.mjs');
+      const pay = opt('pay') !== null ? list(opt('pay')) : null;
+      // --storage local|firebase|supabase|r2 (shortcut), or --records <id> [--files <id>] from the catalog
+      const storage = opt('records') ? {records: opt('records'), files: opt('files')} : opt('storage');
+      const answers = {sell: opt('sell', 'digital'), buyers: opt('buyers', 'korea'), budget: opt('budget', 'free'), runs: opt('runs', 'here')};
+      if (cmd === 'setup' && (pay || storage)) {
+        hello();
+        const dest = path.resolve(pos[1] || here());
+        const r = st.applySetup(dest, {pay: pay || [], storage, name: opt('name'), answers});
+        printSetup(r);
+        return;
+      }
+      const rec = st.recommend(answers);
+      if (cmd === 'compare') rec.pay = [];
+      const asking = cmd === 'setup' && !['sell', 'buyers', 'budget', 'runs'].some((k) => opt(k)) && process.stdin.isTTY && !flag('no-ask');
+      if (asking) {
+        hello();
+        const t = st.terminalAsk();
+        try {
+          const a = await st.interview({ask: t.ask, out: log});
+          const dest = pos[1] || (await t.ask(`  Folder for the service (Enter = my-service): `)).trim() || 'my-service';
+          log('');
+          printSetup(st.applySetup(path.resolve(dest), {pay: a.pay, storage: a.storage, name: opt('name'), answers: {sell: a.sell, buyers: a.buyers, budget: a.budget, runs: a.runs}}));
+        } finally { t.close(); }
+        return;
+      }
+      if (cmd === 'setup') log(`  ${white(st.SELLS[answers.sell] || answers.sell)}  ·  ${white(st.BUYERS[answers.buyers] || answers.buyers)}  ·  ${white(st.ASK.budget[answers.budget] || answers.budget)}  ·  ${white(st.ASK.runs[answers.runs] || answers.runs)}\n`);
+      const what = opt('show') || pos[1];
+      if (!what || what === 'payments') { st.paymentCard(rec, log, {all: flag('all')}); for (const w of rec.why || []) log('  ' + soft(w)); log(''); }
+      if (!what || what === 'storage') { st.storageCard(rec, log, {all: flag('all')}); log(''); }
+      if (cmd === 'setup') {
+        log(`  ★ fits your answers. The person picks; then:`);
+        log(`  ${gold(`${CMD} setup my-service --pay ${rec.pay.filter((p) => !(p === 'paddle' && rec.pay.includes('polar'))).join(',')} --records ${rec.storage.records} --files ${rec.storage.files}`)}`);
+        log(dimmed('  Mock (this computer only) is always added, so everything works before any key.'));
+      } else if (!flag('all')) log(dimmed(`  Everything, Lemon Squeezy (closed to new sign-ups) and the stores not connected yet included: compare --all`));
+      return;
+    }
+
     case 'new': {
       hello();
       const dest = pos[1];
@@ -109,11 +190,13 @@ async function main() {
         return showPlan(planNext(path.dirname(path.resolve(dest)), path.basename(dest)));
       }
       const {newService} = await import('../lib/scaffold.mjs');
-      const r = newService(dest, {name: opt('name'), db: opt('db', 'json'), payments: list(opt('pay', opt('payments', 'mock'))), currency: (opt('currency', 'KRW')).toUpperCase()});
+      // --records <catalog id> [--files <catalog id>] picks from the storage cards (compare storage --all); --db/--files stay the short form
+      const storage = opt('records') ? {records: opt('records'), files: opt('files', 'local')} : undefined;
+      const r = newService(dest, {name: opt('name'), db: opt('db', 'json'), files: opt('files', 'local'), storage, payments: list(opt('pay', opt('payments', 'mock'))), currency: (opt('currency', 'KRW')).toUpperCase()});
       log(`  made     ${near(r.dir)}`);
       log(`  DB       ${r.db}     payments ${r.payments.join(', ')} (test mode)`);
       if (r.missing.length) { log(`  .env     put your TEST keys in: ${white(r.missing.join(', '))}`); log(para('           ', 'you paste them; they stay in .env. Until then npm start opens with the mock payment.', 11, dimmed)); }
-      log(`\n  ${white(`cd ${q(near(r.dir))} && npm start`)}     then open ${gold('http://127.0.0.1:3000')}`);
+      log(`\n  ${white(`cd ${q(near(r.dir))} && ${needsInstall(r.dir) ? 'npm install && ' : ''}npm start`)}     then open ${gold('http://127.0.0.1:3000')}`);
       log(`  npm test     sign up, payment, webhook rules, live keys refused`);
       return;
     }
@@ -135,6 +218,11 @@ async function main() {
         const [maj, min] = process.versions.node.split('.').map(Number);
         if (r.db === 'sqlite' && !(maj > 22 || (maj === 22 && min >= 13))) log(para('  ', `DB sqlite. This Node (${process.versions.node}) has no SQLite yet, so npm start saves to data/db.json and says so. Node 22.13 or newer turns SQLite on, and the first run moves the data over.`, 2));
         else log(`  DB ${r.db}. Next: ${r.next}`);
+        return;
+      }
+      if (what === 'storage' || what === 'files') {
+        const r = what === 'storage' ? sc.addStorage(here(), opt('files') ? {records: pos[2], files: opt('files')} : pos[2]) : sc.addFiles(here(), pos[2]);
+        log(`  ${what === 'storage' ? `records ${r.storage.records} (DB=${r.db}), files ${r.storage.files} (FILES=${r.files})` : `files ${r.files}`}. Next: ${r.next}`);
         return;
       }
       if (what === 'auth') { log('  Accounts are already in the starter: sign up, log in, sessions (scrypt, HttpOnly cookie, CSRF, login limit). For Next.js: new <name> --stack next (Better Auth).'); return; }
@@ -164,7 +252,8 @@ async function main() {
     }
     case 'stack': {
       const {STACK} = await import('../lib/stack.mjs');
-      for (const s of STACK) log(`  ${s.name.padEnd(30)} ${s.license.padEnd(11)} ${s.role}\n  ${dimmed(''.padEnd(30) + ' ' + s.url)}`);
+      for (const s of STACK) { log(`  ${(s.use === 'not used' || s.use === 'idea' || s.use === 'compare only' ? dimmed : white)(s.name)}  ${gold(s.license)}  ${dimmed(s.use + (s.stars ? ', ' + s.stars.toLocaleString('en-US') + ' stars' : ''))}`); log(para('    ', s.role, 4, soft)); log(dimmed('    ' + s.url)); }
+      log(dimmed('\n  Licences as GitHub shows them; stars on 2026-11-27. No code is copied from these projects.'));
       return;
     }
 
@@ -172,17 +261,81 @@ async function main() {
       const gh = await import('../lib/github.mjs');
       const sub = pos[1] || 'status';
       if (sub === 'status') { gh.printStatus(gh.status(here()), log); return; }
+      if (sub === 'create') {
+        const {prepareRepo, planCreate} = await import('../lib/repo.mjs');
+        if (!flag('private') && !flag('public')) throw new Error('Private or public? github create <name> --private   (or --public: anyone can see the code)');
+        const prep = prepareRepo(here(), {codeql: flag('codeql'), name: pos[2]});
+        for (const w of prep.wrote) log(`  wrote    ${w}`);
+        if (prep.commit) log(`  commit   ${prep.commit}`);
+        return showPlan(planCreate(here(), pos[2] || gh.repoName(here()), {pub: flag('public'), description: opt('description', '')}));
+      }
+      if (sub === 'protect') { const {planProtect} = await import('../lib/repo.mjs'); return showPlan(planProtect(here(), {branch: opt('branch', 'main')})); }
       if (sub === 'repo-create') return showPlan(gh.planRepoCreate(here(), pos[2] || gh.repoName(here()), {pub: flag('public'), description: opt('description', '')}));
       if (sub === 'push') return showPlan(gh.planPush(here(), {branch: opt('branch')}));
       if (sub === 'pr') return showPlan(gh.planPr(here(), {title: opt('title'), body: textOpt('body'), base: opt('base', 'main'), draft: !flag('ready')}));
       if (sub === 'issue') return showPlan(gh.planIssue(here(), {title: opt('title'), body: textOpt('body'), labels: list(opt('label'))}));
       if (sub === 'release') return showPlan(gh.planRelease(here(), {tag: opt('tag'), notes: textOpt('notes'), title: opt('title')}));
       if (sub === 'pr-merge') return showPlan(gh.planMerge(here(), pos[2], {method: opt('method', 'squash')}));
-      throw new Error('github status | repo-create | push | pr | issue | release | pr-merge');
+      throw new Error('github status | create | protect | repo-create | push | pr | issue | release | pr-merge');
     }
     case 'deploy': {
-      const {planDeploy} = await import('../lib/deploy.mjs');
-      return showPlan(planDeploy(here(), pos[1], {prod: flag('prod'), pub: flag('public'), service: opt('service'), region: opt('region', 'asia-northeast3'), project: opt('project')}));
+      const dp = await import('../lib/deploy.mjs');
+      const sub = pos[1];
+      const o = {prod: flag('prod'), pub: flag('public'), service: opt('service'), region: opt('region'), project: opt('project'), appId: opt('app-id'), branch: opt('branch', 'main'), to: opt('to')};
+      if (!sub || sub === 'compare') {
+        const {card} = await import('../lib/setup.mjs');
+        const p = dp.project(here());
+        const a = {kind: p.kind, runs: opt('runs', p.answers.runs || 'here'), buyers: opt('buyers', p.answers.buyers || 'korea'), budget: opt('budget', p.answers.budget || 'free')};
+        const list = flag('all') ? dp.TARGETS : dp.topTargets(a);
+        const blocks = [];
+        list.forEach((t, i) => {
+          const fit = t.fits.includes(a.kind);
+          blocks.push(['', `${i + 1}  ${t.name}   ${dimmed(t.id)}${fit ? '' : '   (does not run this project as is)'}`, i === 0 && !flag('all') ? gold : white]);
+          blocks.push(['runs', t.fits.join(', '), soft, 5]);
+          blocks.push(['free', t.facts, (x) => x, 5]);
+          blocks.push(['where', t.region, dimmed, 5]);
+          blocks.push(['keys', t.secret, dimmed, 5]);
+          blocks.push(['back', t.rollback, dimmed, 5]);
+          blocks.push(['read', t.src, dimmed, 5]);
+          if (i < list.length - 1) blocks.push(null);
+        });
+        log(`  ${white('this project: ' + (a.kind === 'server' ? 'a Node server' : a.kind))}  ·  ${white(a.runs)}  ·  ${white(a.buyers)}  ·  ${white(a.budget)}\n`);
+        card(`DEPLOY  ${flag('all') ? 'every host' : 'top 3 for this project'}`, `read ${dp.CHECKED}`, blocks, log);
+        log(`\n  You pick; then ${gold(`${CMD} deploy ${list[0]?.id || 'cloudrun'}`)}   ${dimmed('(preview first; --prod for production)')}`);
+        if (!flag('all')) log(dimmed(`  All 13 hosts: ${CMD} deploy --all`));
+        return;
+      }
+      if (sub === 'rollback') {
+        const r = dp.planRollback(here(), pos[2], o);
+        if (r.manual) { log(`  ${white(r.title)}\n  ${r.where}`); return; }
+        return showPlan(r);
+      }
+      if (sub === 'workflow') { const r = dp.prepareDeploy(here(), pos[2], o); for (const w of r.wrote) log(`  wrote    ${w}`); if (!r.wrote.length) log('  nothing new: the files are already there.'); return; }
+      hello();
+      const prep = dp.prepareDeploy(here(), sub, o);
+      for (const w of prep.wrote) log(`  wrote    ${w}`);
+      if (prep.wrote.length) log(dimmed(`  commit these with the rest; the workflow deploys on pushes to main after the tests pass.\n`));
+      const plan = dp.planDeploy(here(), sub, o);
+      if (plan.manual) { log(`  ${white(plan.title)}`); log(para('  ', plan.where, 2)); for (const l of plan.lines) log(para('  ', l, 2, dimmed)); return; }
+      return showPlan(plan);
+    }
+
+    case 'care': {
+      const care = await import('../lib/care.mjs');
+      if (pos[1] === 'fix') {
+        const r = care.fix(here(), pos[2], {log});
+        log(`  branch   ${r.branch}`);
+        if (!r.plans.length) log(dimmed('  No GitHub remote yet: the fix stays on this branch. github create makes the repository.'));
+        for (const p of r.plans) await showPlan(p);
+        return;
+      }
+      if (pos[1] === 'url') { log(`  care checks ${care.setUrl(here(), pos[2])}/health from now on.`); return; }
+      hello();
+      log(`  ${white('Weekly check')}  ${dimmed('pull, install, test, audit, check, GitHub Actions and issues, health')}\n`);
+      const r = await care.care(here(), {log, pull: !flag('no-pull'), install: !flag('no-install'), gh: !flag('no-gh')});
+      care.printCare(r, log);
+      if (r.stop) process.exitCode = 2;
+      return;
     }
 
     case 'pending': {
@@ -198,7 +351,7 @@ async function main() {
       const p = g.listPending(here()).find((x) => x.id === id);
       if (!p) throw new Error(`No pending plan ${id || ''}. See: ${CMD} pending`);
       g.printPlan(p, log);
-      if (!(await confirm(p, flag('yes')))) { process.exitCode = 1; return; }
+      if (!(await confirm(p, flag('yes'), opt('code'), g.planHash(p)))) { process.exitCode = 1; return; }
       g.approve(here(), id, {out: log, expect: g.planHash(p)});
       log(`\n  ${gold('done')}  plan ${id} ran. Log: .connect-ai-dev/log.jsonl`);
       return;

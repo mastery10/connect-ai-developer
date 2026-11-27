@@ -1,11 +1,14 @@
-// The database, one small interface for four back ends:
+// The database, one small interface (get / put / find / list / del) over many back ends:
 //   json      a file on this computer (default; nothing to install)
 //   sqlite    node:sqlite (Node 22.13+), one file
 //   firestore Firestore REST, against the Firebase Emulator (FIRESTORE_EMULATOR_HOST) for local work
 //   supabase  Supabase REST (PostgREST) with the service-role key, server side only; tables from supabase/migrations
-// Every table is (id, data). get / put / find / list.
+//   sql       DATABASE_URL through db0 (MIT): Postgres (Supabase, Neon, Cloud SQL, Azure, RDS), MySQL, Turso, PGlite
+//   kv        KV_DRIVER through unstorage (MIT): Redis, Upstash, MongoDB, Azure Cosmos DB, Azure Table, Cloudflare KV, a folder
+// Every table is (id, data).
 import fs from 'node:fs';
 import path from 'node:path';
+import {SQL, sqlKind, KV, lib} from './adapters.mjs';
 
 export const hasSqlite = async () => { try { await import('node:sqlite'); return true; } catch { return false; } };
 
@@ -22,7 +25,9 @@ export async function openStore(kind = 'json', {dir = process.cwd(), env = proce
   }
   if (kind === 'firestore') return firestoreStore(env, f);
   if (kind === 'supabase') return supabaseStore(env, f);
-  throw new Error(`unknown DB "${kind}": json, sqlite, firestore or supabase`);
+  if (kind === 'sql') return sqlStore(env.DATABASE_URL, {dir, env});
+  if (kind === 'kv') return kvStore(env.KV_DRIVER || 'fs', {dir, env});
+  throw new Error(`unknown DB "${kind}": json, sqlite, firestore, supabase, sql or kv`);
 }
 
 export function jsonStore(file) {
@@ -121,5 +126,69 @@ export function supabaseStore(env, f) {
     async find(table, field, value) { if (!/^\w+$/.test(field)) throw new Error('bad field'); const r = await ok(await f(`${T(table)}?data->>${field}=eq.${encodeURIComponent(value)}&select=data`, {headers: H})); return (await r.json()).map((x) => x.data); },
     async list(table, limit = 100) { const r = await ok(await f(`${T(table)}?select=data&limit=${limit}`, {headers: H})); return (await r.json()).map((x) => x.data); },
     async del(table, id) { await ok(await f(`${T(table)}?id=eq.${encodeURIComponent(id)}`, {method: 'DELETE', headers: H})); },
+  };
+}
+
+// ---- DB=sql through db0 ----
+export const TABLES = ['users', 'sessions', 'orders', 'events', 'files'];
+const okTable = (t) => { if (!/^[a-z_]+$/.test(t)) throw new Error('bad table name'); return 'app_' + t; };
+// one table, in the dialect of the database. Postgres turns Row Level Security on with no policies:
+// the server (the table owner) reads and writes; anyone else who reaches the database directly sees nothing.
+export function ddl(dialect, table) {
+  const t = okTable(table);
+  if (dialect === 'postgresql') return [`CREATE TABLE IF NOT EXISTS ${t} (id text PRIMARY KEY, data jsonb NOT NULL, seq bigserial)`, `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY`, `REVOKE ALL ON ${t} FROM PUBLIC`];
+  if (dialect === 'mysql') return [`CREATE TABLE IF NOT EXISTS ${t} (id varchar(191) PRIMARY KEY, data json NOT NULL, seq bigint NOT NULL AUTO_INCREMENT UNIQUE)`];
+  return [`CREATE TABLE IF NOT EXISTS ${t} (id text PRIMARY KEY, data text NOT NULL)`];
+}
+// the first migration, as a file you can read and run with your own tool (psql, mysql, turso db shell)
+export const migration = (dialect) => `-- First migration for DB=sql (${dialect}). The service also runs these on start (IF NOT EXISTS).\n` + TABLES.flatMap((t) => ddl(dialect, t)).map((l) => l + ';').join('\n') + '\n';
+
+export async function sqlStore(url, {dir = process.cwd(), env = process.env} = {}) {
+  if (!url) throw new Error('DB=sql needs DATABASE_URL in .env (postgres://, mysql://, libsql://, or pglite:./data/pg for Postgres on this computer).');
+  const k = sqlKind(url);
+  if (!k) throw new Error(`DATABASE_URL: ${SQL.map((s) => s.id).join(', ')} (it starts with ${SQL.map((s) => String(s.match).slice(2, 12)).join(' | ')})`);
+  const {createDatabase} = await lib('db0');
+  const connector = (await lib(k.connector)).default;
+  const db = createDatabase(connector(k.opts(url, {dir, env})));
+  const d = k.dialect;
+  const made = new Set();
+  const ensure = async (table) => { const t = okTable(table); if (!made.has(t)) { for (const q of ddl(d, table)) await db.exec(q); made.add(t); } return t; };
+  for (const t of TABLES) await ensure(t);
+  const field = (f) => { if (!/^\w+$/.test(f)) throw new Error('bad field'); return d === 'postgresql' ? `data->>'${f}'` : d === 'mysql' ? `JSON_UNQUOTE(JSON_EXTRACT(data, '$.${f}'))` : `json_extract(data, '$.${f}')`; };
+  const parse = (r) => (r ? (typeof r.data === 'string' ? JSON.parse(r.data) : r.data) : null);
+  const upsert = {postgresql: 'ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data', mysql: 'ON DUPLICATE KEY UPDATE data = VALUES(data)', sqlite: 'ON CONFLICT(id) DO UPDATE SET data = excluded.data'}[d];
+  const order = d === 'sqlite' ? 'rowid' : 'seq';
+  return {
+    kind: 'sql', dialect: d, via: k.id, db,
+    async get(table, id) { const t = await ensure(table); return parse(await db.prepare(`SELECT data FROM ${t} WHERE id = ?`).get(id)); },
+    async put(table, id, data) { const t = await ensure(table); const row = {...data, id}; await db.prepare(`INSERT INTO ${t} (id, data) VALUES (?, ?) ${upsert}`).run(id, JSON.stringify(row)); return row; },
+    async find(table, f, value) { const t = await ensure(table); return (await db.prepare(`SELECT data FROM ${t} WHERE ${field(f)} = ? ORDER BY ${order}`).all(String(value))).map(parse); },
+    async list(table, limit = 100) { const t = await ensure(table); return (await db.prepare(`SELECT data FROM ${t} ORDER BY ${order} DESC LIMIT ${Math.max(1, Math.min(1000, Number(limit) || 100))}`).all()).map(parse); },
+    async del(table, id) { const t = await ensure(table); await db.prepare(`DELETE FROM ${t} WHERE id = ?`).run(id); },
+    async close() { await db.dispose?.(); },
+  };
+}
+
+// ---- DB=kv through unstorage ----
+// Keys are table:<id in base64url>. find and list read the whole table: right for a small service (thousands of rows).
+// Past that, pick DB=sql.
+export async function kvStore(driverId = 'fs', {dir = process.cwd(), env = process.env} = {}) {
+  const k = KV[driverId];
+  if (!k) throw new Error(`KV_DRIVER: ${Object.keys(KV).join(', ')}`);
+  const miss = k.need.filter((n) => !env[n]);
+  if (miss.length) throw new Error(`KV_DRIVER=${driverId} needs ${miss.join(', ')} in .env`);
+  const {createStorage} = await lib('unstorage');
+  const driver = (await lib(k.driver)).default;
+  const s = createStorage({driver: driver(k.opts(env, {dir}))});
+  const key = (table, id) => `${okTable(table)}:${Buffer.from(String(id)).toString('base64url')}`;
+  const all = async (table) => { const ks = await s.getKeys(okTable(table)); const rows = (await Promise.all(ks.map((x) => s.getItem(x)))).filter(Boolean); return rows.sort((a, b) => String(a.created || '').localeCompare(String(b.created || ''))); };
+  return {
+    kind: 'kv', via: driverId, storage: s,
+    async get(table, id) { return (await s.getItem(key(table, id))) ?? null; },
+    async put(table, id, data) { const row = {...data, id}; await s.setItem(key(table, id), row); return row; },
+    async find(table, f, value) { return (await all(table)).filter((r) => r[f] === value); },
+    async list(table, limit = 100) { return (await all(table)).slice(-limit).reverse(); },
+    async del(table, id) { await s.removeItem(key(table, id)); },
+    async close() { await s.dispose(); },
   };
 }

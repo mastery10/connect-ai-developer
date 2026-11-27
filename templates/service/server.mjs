@@ -1,4 +1,4 @@
-// A small service that already has the hard parts: accounts, a database, a pricing page and payments in test mode.
+// A small service that already has the hard parts: accounts, a database, file uploads, a pricing page and payments in test mode.
 // Run:  node server.mjs        (reads .env; DB=json and PAYMENTS=mock work with nothing installed)
 import http from 'node:http';
 import fs from 'node:fs';
@@ -11,6 +11,7 @@ import {makeAuth, newId, cookies} from './lib/auth.mjs';
 import {PLANS, currencyFor, priceOf} from './lib/plans.mjs';
 import {provider, missingEnv, amountMatches, minor} from './lib/payments/index.mjs';
 import {signMock} from './lib/webhooks.mjs';
+import {openFiles, parseMultipart, sniff, ALLOWED, MAX_BYTES} from './lib/files.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
@@ -37,8 +38,22 @@ export async function startServer({dir = HERE, dataDir = dir, env = {...process.
   const batchim = {paypal: true, mock: true};
   const nm = (id, a, b) => provider(id).short + (batchim[id] ? a : b);
   const notes = waiting.map((w) => `${provider(w.id).short} 테스트 키가 아직 없어서 ${nm(w.id, '은', '는')} 잠깐 꺼 뒀어요. 지금은 ${providers.map((p) => (p === 'mock' ? 'mock 테스트' : provider(p).short)).join(', ')} 결제로 열려요.\n.env에 ${w.missing.join(', ')}를 붙여 넣고 다시 켜면 ${nm(w.id, '이', '가')} 나와요.`);
-  const store = await openStore(env.DB || 'json', {dir: dataDir, env, fetch: f, strict});
+  // the store you picked has no keys (or no package) on this computer yet: here the service still opens on
+  // local files and says so; deployed (strict) it stops, so a server never runs on a store you did not choose
+  const setupMissing = (e) => /needs .* in \.env|is not installed yet|emulator here/.test(e.message);
+  let store;
+  try { store = await openStore(env.DB || 'json', {dir: dataDir, env, fetch: f, strict}); } catch (e) {
+    if (strict || !setupMissing(e)) throw e;
+    store = await openStore('json', {dir: dataDir, env});
+    notes.push(`고른 저장소(DB=${env.DB})는 아직 준비가 안 돼서, 지금은 이 컴퓨터 파일(data/db.json)에 저장해요.\n${e.message.split('\n')[0]}`);
+  }
   if (store.note) notes.push(store.note);
+  let files;
+  try { files = await openFiles(env.FILES || 'local', {dir: dataDir, env, fetch: f}); } catch (e) {
+    if (strict || !setupMissing(e)) throw e;
+    files = await openFiles('local', {dir: dataDir, env});
+    notes.push(`고른 파일 저장소(FILES=${env.FILES})는 아직 준비가 안 돼서, 지금은 이 컴퓨터(data/uploads)에 저장해요.\n${e.message.split('\n')[0]}`);
+  }
   const secure = String(env.PUBLIC_URL || '').startsWith('https://');
   const auth = makeAuth(store, {secure});
   const appName = env.APP_NAME || 'My Service';
@@ -54,11 +69,12 @@ export async function startServer({dir = HERE, dataDir = dir, env = {...process.
     res.end(body);
   };
   const redirect = (res, to, headers = {}) => { res.writeHead(303, {Location: to, ...headers}); res.end(); };
-  const readBody = (req, limit = 65536) => new Promise((ok, bad) => {
+  const readBytes = (req, limit = 65536) => new Promise((ok, bad) => {
     const chunks = []; let n = 0;
-    req.on('data', (c) => { n += c.length; if (n > limit) { bad(new Error('too large')); req.destroy(); } else chunks.push(c); });
-    req.on('end', () => ok(Buffer.concat(chunks).toString('utf8'))); req.on('error', bad);
+    req.on('data', (c) => { n += c.length; if (n > limit) { bad(Object.assign(new Error('파일이 너무 커요'), {code: 413})); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => ok(Buffer.concat(chunks))); req.on('error', bad);
   });
+  const readBody = async (req, limit) => (await readBytes(req, limit)).toString('utf8');
   const formOf = (raw) => Object.fromEntries(new URLSearchParams(raw));
   const sameOrigin = (req) => { const o = req.headers.origin; if (!o) return true; try { return new URL(o).host === req.headers.host; } catch { return false; } };
 
@@ -86,7 +102,8 @@ export async function startServer({dir = HERE, dataDir = dir, env = {...process.
 
   const seen = new Set();
   async function webhook(pid, raw, headers) {
-    const got = provider(pid).parseWebhook(raw, headers, {env});
+    // Toss and PayPal look the payment up with the provider's API; if that call fails we answer 500 so the provider retries
+    const got = await provider(pid).parseWebhook(raw, headers, {env, fetch: f});
     if (!got.ok) return [400, 'bad signature'];
     if (got.ignore) return [200, 'ignored'];
     if (!got.eventId) return [400, 'no event id'];
@@ -160,7 +177,11 @@ export async function startServer({dir = HERE, dataDir = dir, env = {...process.
         const orders = (await store.find('orders', 'user', me.user.id)).sort((a, b) => b.created.localeCompare(a.created));
         const label = {paid: '결제 완료 (테스트)', pending: '결제 대기', amount_mismatch: '금액 불일치 (확인 필요)', refused_live: '실결제 거부', failed: '실패', canceled: '취소'};
         const rows = orders.map((o) => `<tr><td>${esc(o.planName)}</td><td>${esc(money(o.amount, o.currency))}</td><td>${esc(provider(o.provider).label)}</td><td class="st-${esc(o.status)}">${esc(label[o.status] || o.status)}</td><td>${esc(new Date(o.created).toLocaleString('sv-SE', {timeZone: env.TIME_ZONE || 'Asia/Seoul'}).slice(0, 16))}</td></tr>`).join('');
-        return send(res, 200, page('내 계정', `<h1>내 계정</h1><p>${esc(me.user.email)}</p><h2>주문</h2>${orders.length ? `<table><tr><th>상품</th><th>금액</th><th>결제</th><th>상태</th><th>시간</th></tr>${rows}</table>` : '<p class="note">아직 주문이 없어요. <a href="/pricing">가격 보기</a></p>'}`, me));
+        const mineFiles = (await store.find('files', 'user', me.user.id)).sort((a, b) => b.created.localeCompare(a.created));
+        const frows = mineFiles.map((x) => `<tr><td><a href="/files/${esc(x.id)}">${esc(x.name)}</a></td><td>${esc(Math.max(1, Math.round(x.size / 1024)))} KB</td><td><form method="post" action="/files/${esc(x.id)}/delete"><input type="hidden" name="csrf" value="${esc(me.session.csrf)}"><button class="link">지우기</button></form></td></tr>`).join('');
+        const upload = `<h2>파일</h2><p class="note">나만 볼 수 있어요. ${esc({local: '이 컴퓨터의 data/uploads', firebase: 'Cloud Storage (에뮬레이터)', supabase: 'Supabase Storage (비공개 버킷)', s3: 'S3 호환 저장소 (R2 / S3)'}[files.kind])}에 저장돼요. PNG, JPG, WebP, PDF, TXT, 5MB까지.</p>
+<form class="upload" method="post" action="/files" enctype="multipart/form-data"><input type="hidden" name="csrf" value="${esc(me.session.csrf)}"><input type="file" name="file" required accept="${Object.keys(ALLOWED).join(',')}"><button class="btn">올리기</button></form>${mineFiles.length ? `<table><tr><th>이름</th><th>크기</th><th></th></tr>${frows}</table>` : ''}`;
+        return send(res, 200, page('내 계정', `<h1>내 계정</h1><p>${esc(me.user.email)}</p><h2>주문</h2>${orders.length ? `<table><tr><th>상품</th><th>금액</th><th>결제</th><th>상태</th><th>시간</th></tr>${rows}</table>` : '<p class="note">아직 주문이 없어요. <a href="/pricing">가격 보기</a></p>'}${upload}`, me));
       }
 
       if (p === '/checkout' && req.method === 'POST') {
@@ -175,6 +196,35 @@ export async function startServer({dir = HERE, dataDir = dir, env = {...process.
         await withOrder(order.id, async (o) => { o.providerRef = c.ref; await store.put('orders', o.id, o); });
         if (!c.url) throw new Error('결제 페이지 주소를 받지 못했어요');
         return redirect(res, c.url);
+      }
+
+      // files: only the owner reads, the type is checked by its first bytes, and it always downloads (never opens as a page)
+      if (p === '/files' && req.method === 'POST') {
+        if (!me) return redirect(res, '/login?next=/dashboard');
+        const {fields, files: up} = parseMultipart(await readBytes(req, MAX_BYTES + 65536), req.headers['content-type']);
+        needCsrf(fields);
+        const file = up[0];
+        if (!file || !file.bytes.length) return send(res, 400, page('파일', '<p>파일을 골라 주세요.</p><p><a href="/dashboard">돌아가기</a></p>', me));
+        if (file.bytes.length > MAX_BYTES) throw Object.assign(new Error('파일이 너무 커요'), {code: 413});
+        const type = sniff(file.bytes);
+        if (!type || !ALLOWED[type]) return send(res, 415, page('파일', '<p>PNG, JPG, WebP, PDF, TXT만 올릴 수 있어요.</p><p><a href="/dashboard">돌아가기</a></p>', me));
+        const id = newId('f_');
+        const key = `uploads/${me.user.id}/${id}${ALLOWED[type]}`;
+        await files.put(key, file.bytes, type);
+        const name = String(file.filename || 'file').replace(/[\\/\r\n"]/g, '_').slice(0, 120) || 'file';
+        await store.put('files', id, {id, user: me.user.id, name, type, size: file.bytes.length, key, created: new Date().toISOString()});
+        return redirect(res, '/dashboard');
+      }
+      const fileMatch = /^\/files\/(f_[\w-]+)(\/delete)?$/.exec(p);
+      if (fileMatch) {
+        const rec = me && await store.get('files', fileMatch[1]);
+        if (!rec || rec.user !== me.user.id) return send(res, 404, page('없음', '<p>파일을 찾을 수 없어요.</p>', me));
+        if (fileMatch[2] && req.method === 'POST') { needCsrf(formOf(await readBody(req))); await files.del(rec.key); await store.del('files', rec.id); return redirect(res, '/dashboard'); }
+        if (req.method !== 'GET') return send(res, 405, 'method not allowed');
+        const got = await files.get(rec.key);
+        if (!got) return send(res, 404, page('없음', '<p>파일을 찾을 수 없어요.</p>', me));
+        res.writeHead(200, {'Content-Type': ALLOWED[rec.type] ? rec.type : 'application/octet-stream', 'Content-Disposition': `attachment; filename="${rec.name.replace(/[^\w.-]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(rec.name)}`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; sandbox"});
+        return res.end(got.bytes);
       }
 
       const mine = async (id) => { const o = id && await store.get('orders', id); return o && me && o.user === me.user.id ? o : null; };
@@ -213,12 +263,13 @@ export async function startServer({dir = HERE, dataDir = dir, env = {...process.
       return send(res, 404, page('없음', '<h1>페이지가 없어요</h1><p><a href="/">처음으로</a></p>', me));
     } catch (e) {
       log('[error]', req.method, p, e.message);
-      return send(res, e.code === 403 ? 403 : 500, page('오류', `<h1>잠깐 문제가 생겼어요</h1><p>${esc(e.code === 403 ? e.message : '다시 시도해 주세요.')}</p>`, null));
+      const code = [403, 413].includes(e.code) ? e.code : 500;
+      return send(res, code, page('오류', `<h1>잠깐 문제가 생겼어요</h1><p>${esc(code === 500 ? '다시 시도해 주세요.' : e.message)}</p>`, null));
     }
   });
   await new Promise((ok) => server.listen(port, host, ok));
   const addr = server.address();
-  return {server, store, providers, waiting, notes, url: `http://${host}:${addr.port}`, close: () => new Promise((ok) => server.close(ok)), webhook};
+  return {server, store, files, providers, waiting, notes, url: `http://${host}:${addr.port}`, close: () => new Promise((ok) => server.close(ok)), webhook};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -227,10 +278,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const gold = (t) => c('38;2;214;137;42', t), dim = (t) => c('2', t), white = (t) => c('1;38;2;245;242;235', t);
   try {
     const s = await startServer();
+    const fk = {local: 'data/uploads', firebase: 'Cloud Storage 에뮬레이터', supabase: 'Supabase Storage', s3: 'S3 호환 (R2 / S3)'}[s.files.kind];
     const db = {json: '파일 하나 (data/db.json)', sqlite: 'SQLite (data/db.sqlite)', firestore: 'Firestore 에뮬레이터', supabase: 'Supabase'}[s.store.kind] || s.store.kind;
     console.log('');
     console.log(`  ${gold('●')} ${white('열렸어요')}   ${gold(s.url)}`);
-    console.log(dim(`    DB ${db} · 결제 ${s.providers.map((p) => (p === 'mock' ? 'mock (테스트)' : provider(p).short)).join(', ')} · 실제 돈은 안 나가요`));
+    console.log(dim(`    DB ${db} · 파일 ${fk} · 결제 ${s.providers.map((p) => (p === 'mock' ? 'mock (테스트)' : provider(p).short)).join(', ')} · 실제 돈은 안 나가요`));
     for (const n of s.notes) { const [head, ...rest] = n.split('\n'); console.log(`  ${gold('!')} ${head}`); for (const r of rest) console.log(dim(`    ${r}`)); }
     console.log(dim('    끄려면 Ctrl+C'));
     console.log('');

@@ -1,0 +1,13 @@
+rules_version = '2';
+// Deny by default. The server uploads with admin rights; the browser may only read its own folder, never write.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /uploads/{uid}/{file} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+    match /{all=**} {
+      allow read, write: if false;
+    }
+  }
+}
