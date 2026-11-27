@@ -301,3 +301,12 @@ test('after the critique: ego-step changes GitHub only inside approve, the code 
   const w = web.forCare({at: new Date().toISOString(), repo: 'o/r', data: {actions: {error: 'timeout'}, issues: {items: []}}});
   assert.deepEqual(w.unavailable, ['actions']);
 });
+
+test('banner: black x gold only (no rainbow); one plain line with NO_COLOR or when not a terminal', () => {
+  const cli = path.join(KIT, 'bin', 'cli.mjs');
+  const env = {...process.env}; delete env.NO_COLOR; delete env.FORCE_COLOR;
+  const g = spawnSync(process.execPath, [cli, 'help'], {encoding: 'utf8', env: {...env, FORCE_COLOR: '1', COLUMNS: '120'}}).stdout;
+  assert.ok(g.replace(/\x1b\[[0-9;]*m/g, '').includes('██') && g.includes('38;2;214;137;42m') && g.includes('38;2;242;180;90m'));
+  for (const rainbow of ['214;92;230', '110;140;255', '70;215;255']) assert.ok(!g.includes(rainbow), rainbow);
+  for (const e of [{...env, NO_COLOR: '1'}, env]) { const t = spawnSync(process.execPath, [cli, 'help'], {encoding: 'utf8', env: e}).stdout; assert.ok(!t.includes('██') && !t.includes('\x1b[') && t.includes('CONNECT AI LAB')); }
+});
