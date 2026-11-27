@@ -23,6 +23,9 @@ None of these are copied into this package. The kit calls their command-line too
 | [Coolify](https://github.com/coollabsio/coolify) | Apache-2.0 | self-host target (your server), deployed by webhook |
 | [Dokku](https://github.com/dokku/dokku) | MIT | self-host target (your server), git push |
 | [GitHub CLI](https://github.com/cli/cli) | MIT | repo, push, PR, issue, release, merge. Called by approved plans |
+| [Ego Lite](https://lite.ego.app) (ego-browser) | free app, not bundled | the browser route to GitHub (v0.3): your own signed-in browser, driven through `ego-browser nodejs`, one task space per run |
+| [Git Credential Manager](https://github.com/git-ecosystem/git-credential-manager) | MIT | recommended for `git push`: sign-in happens in your browser. Not bundled; you install it |
+| [linkedom](https://github.com/WebReflection/linkedom) | ISC | dev dependency: the tests read recorded GitHub pages with it. Not shipped to your service |
 | [GitHub MCP Server](https://github.com/github/github-mcp-server) | MIT | optional, for reading issues and PRs in the agent. Not included |
 | [Next.js](https://github.com/vercel/next.js) | MIT | the bigger starter (`new --stack next`), installed by an approved plan |
 | [Better Auth](https://github.com/better-auth/better-auth) | MIT | accounts for the Next.js starter, installed by an approved plan |

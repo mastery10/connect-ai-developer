@@ -1,7 +1,7 @@
 {
   "name": "connect-ai-developer",
-  "version": "0.2.0",
-  "description": "The AI developer employee of CONNECT AI LAB: you pick payments (Toss Payments, Polar, Paddle, PayPal, Stripe), storage (22 record stores, 8 file stores) and a host (13) from cards with sourced facts; it connects them, puts the code on GitHub (private or public), deploys, and checks on it weekly. Pushes and deploys run only when you approve.",
+  "version": "0.3.0",
+  "description": "The AI developer employee of CONNECT AI LAB: you pick payments (Toss Payments, Polar, Paddle, PayPal, Stripe), storage (22 record stores, 8 file stores) and a host (13) from cards with sourced facts; it connects them, puts the code on GitHub (private or public, through the GitHub CLI or your own browser with Ego Lite), deploys, and checks on it weekly. Pushes and deploys run only when you approve.",
   "type": "module",
   "bin": {
     "connect-ai-developer": "bin/cli.mjs"
@@ -12,6 +12,7 @@
     "skill/",
     "templates/",
     "tests/",
+    "!tests/fixtures/",
     "NOTICE.md",
     "README.md",
     "README.ko.md",
@@ -43,6 +44,8 @@
     "r2",
     "unstorage",
     "github",
+    "ego-lite",
+    "browser-automation",
     "deploy",
     "cloud-run",
     "vercel",
@@ -63,6 +66,7 @@
     "@google-cloud/storage": "8.4.0",
     "db0": "0.4.2",
     "flydrive": "2.2.0",
+    "linkedom": "0.18.14",
     "unstorage": "1.17.6"
   }
 }

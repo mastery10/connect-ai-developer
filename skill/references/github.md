@@ -22,3 +22,26 @@ Then show the plan, wait for the user's yes, `DEV approve <id> --yes --code <cod
 
 ## Auto-deploy
 A `deploy-<host>.yml` made by `DEV deploy <host>` deploys main after the tests pass: the user picked that. Any other workflow that deploys on push: if `check` says `AUTO_DEPLOY`, change the workflow trigger from `push` to `workflow_dispatch`, or disconnect the Git integration in Vercel / Cloud Build, with the user's OK.
+
+## Without the GitHub CLI: your browser (Ego Lite)
+
+`DEV github route` first: gh signed in, Ego Lite installed, and how `git push` will sign in.
+
+| Want | Command | What happens |
+|---|---|---|
+| new repo | `DEV github create <name> --private --via ego` (`--owner <org>`, `--description ".."`) | commit as above; Ego Lite fills github.com/new, picture of it on the plan card; approve: same form again, checked, Create repository, `git remote add`, `git push` |
+| see it first | `DEV approve <id> --rehearse` | browser steps up to the click that would change GitHub, then stop; git does not run; the plan keeps waiting |
+| read everything | `DEV github web` (`--only actions,issues`) | About, visibility, rules, newest run per workflow (pass/FAIL + link), issues, PRs, Dependabot, Pages, secret names; saved for `care` |
+| About box | `DEV github web about --description ".." --topics a,b` | plan; topics are only added |
+| protect main | `DEV github web protect` | plan; classic rule: PRs (no approvals needed), `ci-ok` once it ran in the last week, no force push, no delete |
+| Pages | `DEV github web pages on --folder /docs` / `pages off` | plan; off = GitHub's Unpublish site (GitHub can build it again on the next push unless Source is set to None: say so) |
+| visibility | `DEV github web visibility public` | plan with a loud warning; the page is handed to the user, GitHub asks THEM to confirm |
+| a secret | `DEV github web secret VERCEL_TOKEN` | not a plan: name filled, page handed over, the user pastes the value and clicks Add secret |
+| no git sign-in, tiny project | `DEV github upload` | plan; the committed files only, top folder only (files in folders go with git push), one commit; refused above 100 files or 25 MB |
+| weekly care without gh | `DEV care --via ego` | Actions, issues, Dependabot read in the browser |
+
+`git push` sign-in, best first: Git Credential Manager (the browser opens once, the user signs in), gh as git's helper, a saved keychain login, an SSH key. The kit reads only the helper names, never a token.
+
+Never: type a password, a 2FA code or a token; claim, take over or close a task space the kit did not make; click GitHub's own confirmation for a visibility change; read a secret's value.
+
+Browser steps that change GitHub (`ego-step ...` on a plan card) run only from `approve`, for the plan being run; called directly they refuse. `--code` is exactly the 6 letters on the card.

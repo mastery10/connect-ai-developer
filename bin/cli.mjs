@@ -6,12 +6,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import {KIT, KIT_NAME, VERSION} from '../lib/name.mjs';
-import {banner, gold, dimmed, white, soft, para} from '../lib/banner.mjs';
+import {banner, gold, dimmed, white, soft, para, red} from '../lib/banner.mjs';
 import {redact} from '../lib/privacy.mjs';
 
 // --name=value works the same as --name value
 const argv = process.argv.slice(2).flatMap((a) => (/^--[\w-]+=/.test(a) ? [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)] : [a]));
-const VALUE_FLAGS = ['db', 'pay', 'payments', 'name', 'currency', 'title', 'body', 'body-file', 'base', 'tag', 'notes', 'notes-file', 'label', 'branch', 'service', 'region', 'project', 'out', 'agent', 'dir', 'stack', 'description', 'method', 'sell', 'buyers', 'storage', 'files', 'since', 'report', 'budget', 'runs', 'records', 'target', 'url', 'image', 'version-id', 'to', 'app-id', 'code'];
+const VALUE_FLAGS = ['db', 'pay', 'payments', 'name', 'currency', 'title', 'body', 'body-file', 'base', 'tag', 'notes', 'notes-file', 'label', 'branch', 'service', 'region', 'project', 'out', 'agent', 'dir', 'stack', 'description', 'method', 'sell', 'buyers', 'storage', 'files', 'since', 'report', 'budget', 'runs', 'records', 'target', 'url', 'image', 'version-id', 'to', 'app-id', 'code', 'via', 'owner', 'repo', 'topics', 'folder', 'only'];
 const flag = (n) => argv.includes('--' + n);
 const opt = (n, d = null) => { const i = argv.indexOf('--' + n); return i >= 0 && argv[i + 1] !== undefined && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; };
 const pos = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && argv[i - 1].startsWith('--') && VALUE_FLAGS.includes(argv[i - 1].slice(2))));
@@ -55,6 +55,17 @@ const HELP = `
   npx ${KIT_NAME} github status                 login, branch, remote, open PRs (reads only)
   npx ${KIT_NAME} github create <name> --private|--public   README, .gitignore, CI, Dependabot, weekly check;
                                                 then ONE plan: new repo + first push (--codeql adds CodeQL)
+        --via ego   in your browser (Ego Lite), no GitHub CLI needed: fills github.com/new, shows it, Create only on yes
+        --via gh    the GitHub CLI   (default: gh when it is signed in, else Ego Lite)   --owner <org>  --description ".."
+  npx ${KIT_NAME} github route                  gh, Ego Lite, and how git push signs in (Git Credential Manager, keychain, ssh)
+  npx ${KIT_NAME} github web                    read GitHub in your browser: About, visibility, rules, Actions (pass/fail + link),
+                                                issues, PRs, Dependabot, Pages, secret names. Nothing changes
+  npx ${KIT_NAME} github web about --description ".." --topics a,b    plan: the About box
+  npx ${KIT_NAME} github web protect            plan: a rule for main in the browser (PRs, CI, no force push)
+  npx ${KIT_NAME} github web pages on|off       plan: GitHub Pages (--branch main --folder / or /docs)
+  npx ${KIT_NAME} github web visibility public|private   plan with a loud warning; GitHub asks YOU to confirm
+  npx ${KIT_NAME} github web secret NAME        opens New secret with the name filled; you paste the value
+  npx ${KIT_NAME} github upload                 plan: tiny project with no git sign-in, upload in the browser (100 files, 25 MB)
   npx ${KIT_NAME} github protect                plan: protect main (PRs only, CI must pass, no force push)
   npx ${KIT_NAME} github repo-create <name>     plan: new PRIVATE repo only (--public to make it public)
   npx ${KIT_NAME} github push                   plan: push this branch (never force)
@@ -68,13 +79,14 @@ const HELP = `
         --prod  --public  --project  --region  (firebase-rules: publish firestore.rules)
   npx ${KIT_NAME} deploy rollback <host> --to <version>   plan: back to an earlier version
 
-  npx ${KIT_NAME} care                          the weekly check: pull, install, test, npm audit, failed Actions runs,
+  npx ${KIT_NAME} care                          the weekly check: pull, install, test, npm audit, failed Actions runs (gh, or --via ego),
                                                 open issues; a health report, and fixes as branch + PR plans
   npx ${KIT_NAME} care fix <n>                  make fix n on a new local branch, then plan its push + draft PR
   npx ${KIT_NAME} care url <https://...>        the deployed address; care checks its /health each time
 
   npx ${KIT_NAME} pending                       plans waiting for you
   npx ${KIT_NAME} approve <id>                  run that plan, if nothing changed since you saw it (30 min)
+        --rehearse   browser steps only, up to the click that would change GitHub; then stop (for a first look or a shoot)
   npx ${KIT_NAME} reject <id>                   drop it
 
   npx ${KIT_NAME} install-skill                 add the agent skill (Claude Code, Codex, Antigravity, Cursor, Gemini)
@@ -92,7 +104,7 @@ async function confirm(plan, yes, code, hash) {
   if (yes) {
     // --yes alone is not enough: the code on the plan card ties the yes to the exact plan the person saw
     if (!code) { log(`\n  Not run: --yes needs --code (the 6 letters on the plan card), so the yes is for the plan the user saw.`); return false; }
-    if (!hash.startsWith(String(code).toLowerCase())) { log(`\n  Not run: code ${code} is not this plan's code. Show the user the plan again.`); return false; }
+    if (!/^[0-9a-f]{6}$/i.test(String(code)) || !hash.startsWith(String(code).toLowerCase())) { log(`\n  Not run: code ${code} is not this plan's code. Show the user the plan again.`); return false; }
     return true;
   }
   if (!process.stdin.isTTY) { log(`\n  Not run: approve needs you. Type it in your terminal, or (in an agent chat) say yes and the agent adds --yes --code <code>.`); return false; }
@@ -123,6 +135,29 @@ function printSetup(r) {
   if (r.next) log(`  next     ${r.next}`);
   log(`\n  ${white(`cd ${q(near(r.dir))} && ${needsInstall(r.dir) ? 'npm install && ' : ''}npm start`)}     then open ${gold('http://127.0.0.1:3000')}`);
   log(dimmed('  What you picked is in .connect-ai-dev/setup.json. 고르신 건 .connect-ai-dev/setup.json에 저장해 뒀어요.'));
+}
+
+// what github web read: one screen, links included, names hidden
+function printWeb(r) {
+  const d = r.data || {};
+  const row = (k, v) => log(`  ${dimmed(k.padEnd(10))} ${v}`);
+  log(`  ${white(r.repo.replace(/^[^/]+/, '•••'))}  ${dimmed('read in your browser (Ego Lite), nothing changed')}\n`);
+  if (d.about) row('about', `${d.about.visibility || '?'} · ${d.about.description || '(no description)'}${d.about.topics?.length ? ' · ' + d.about.topics.join(', ') : ''}${d.about.empty ? ' · empty' : ''}`);
+  if (d.settings) row('settings', d.settings.noAccess ? 'no admin access' : `visibility ${d.settings.visibility || '?'}`);
+  if (d.branches) row('rules', d.branches.noAccess ? 'no admin access' : d.branches.classic?.length || d.branches.rulesets?.length ? `protected: ${[...(d.branches.classic || []), ...(d.branches.rulesets || [])].join(', ')}` : 'no branch rules yet (github web protect)');
+  if (d.actions) {
+    // the newest run of each workflow, pass or fail, with its link
+    const runs = d.actions.runs || [];
+    const latest = new Map(); for (const x of runs) { const k = x.workflowName || x.title; if (!latest.has(k)) latest.set(k, x); }
+    if (!latest.size) row('actions', 'no runs yet');
+    [...latest.values()].slice(0, 4).forEach((x, i) => row(i ? '' : 'actions', `${x.conclusion === 'success' ? gold('pass') : x.conclusion === 'failure' ? red('FAIL') : (x.conclusion || x.status || '?')}  ${x.workflowName || x.title} on ${x.headBranch || '?'}  ${dimmed(x.url)}`));
+  }
+  if (d.issues) row('issues', d.issues.items?.length ? `${d.issues.items.length} open: ${d.issues.items.slice(0, 3).map((x) => '#' + x.number + ' ' + x.title).join(' · ')}` : 'none open');
+  if (d.pulls) row('PRs', d.pulls.items?.length ? `${d.pulls.items.length} open: ${d.pulls.items.slice(0, 3).map((x) => '#' + x.number + ' ' + x.title).join(' · ')}` : 'none open');
+  if (d.dependabot) row('dependabot', d.dependabot.enabled === false ? 'alerts are OFF (Settings > Advanced Security: turn them on, one click)' : `${d.dependabot.open ?? '?'} open alert(s)`);
+  if (d.pages) row('pages', d.pages.noAccess ? 'no admin access' : d.pages.live ? `on: ${d.pages.live} (${d.pages.branch || '?'} ${d.pages.folder || ''})` : d.pages.enabled === false ? 'off' : 'not set');
+  if (d.secrets) row('secrets', d.secrets.noAccess ? 'no admin access' : d.secrets.names?.length ? d.secrets.names.join(', ') + dimmed('  (names only)') : 'none');
+  if (r.file) log(dimmed(`\n  saved ${r.file}; care uses it when gh is not signed in`));
 }
 
 async function main() {
@@ -264,19 +299,66 @@ async function main() {
       if (sub === 'create') {
         const {prepareRepo, planCreate} = await import('../lib/repo.mjs');
         if (!flag('private') && !flag('public')) throw new Error('Private or public? github create <name> --private   (or --public: anyone can see the code)');
+        const web = await import('../lib/ghweb.mjs');
+        const route = web.chooseRoute(opt('via', 'auto'));
+        const name = pos[2] || gh.repoName(here());
+        if (route.via === 'ego' && !web.NAME_RE.test(name)) throw new Error('Repository name: letters, numbers, - _ . (up to 100)');
         const prep = prepareRepo(here(), {codeql: flag('codeql'), name: pos[2]});
         for (const w of prep.wrote) log(`  wrote    ${w}`);
         if (prep.commit) log(`  commit   ${prep.commit}`);
-        return showPlan(planCreate(here(), pos[2] || gh.repoName(here()), {pub: flag('public'), description: opt('description', '')}));
+        log(`  route    ${route.via === 'ego' ? 'your browser (Ego Lite)' : 'GitHub CLI (gh)'}  ${dimmed(route.why)}`);
+        if (route.via === 'gh') return showPlan(planCreate(here(), name, {pub: flag('public'), description: opt('description', '')}));
+        const r = await web.planCreateWeb(here(), name, {pub: flag('public'), description: opt('description', ''), owner: opt('owner'), leaveOpen: flag('leave-open'), log});
+        if (r.push.route === 'none') log(para('  ', 'git cannot sign in to GitHub on this computer yet, so this plan makes the repository only. ' + web.GCM_HELP.join(' '), 2, soft));
+        return showPlan(r.plan);
       }
-      if (sub === 'protect') { const {planProtect} = await import('../lib/repo.mjs'); return showPlan(planProtect(here(), {branch: opt('branch', 'main')})); }
+      if (sub === 'route') {
+        const web = await import('../lib/ghweb.mjs');
+        const g = web.ghState(); const e = (await import('../lib/ego.mjs')).egoReady(); const p = web.pushRoute({cwd: here(), probeSsh: flag('ssh')});
+        log(`  gh       ${g.installed ? (g.login ? 'signed in' : 'installed, not signed in') : 'not installed'}`);
+        log(`  Ego Lite ${e ? e : 'not installed (https://lite.ego.app)'}`);
+        log(`  push     ${p.route}: ${p.say}`);
+        if (p.route === 'none' || p.route === 'keychain') for (const l of web.GCM_HELP) log(dimmed('           ' + l));
+        try { const r = web.chooseRoute('auto'); log(`  GitHub   ${gold(r.via === 'ego' ? 'through your browser (Ego Lite)' : 'through gh')}  ${dimmed(r.why)}`); } catch (err) { log(para('  GitHub   ', err.message, 11)); }
+        return;
+      }
+      if (sub === 'web' || sub === 'upload') {
+        const web = await import('../lib/ghweb.mjs');
+        const what = sub === 'upload' ? 'upload' : pos[2] || 'read';
+        const o = {repo: opt('repo'), log};
+        if (what === 'upload') return showPlan(await web.planUploadWeb(here(), {...o, branch: opt('branch', 'main')}));
+        if (what === 'about') return showPlan(await web.planAboutWeb(here(), {...o, description: opt('description'), topics: list(opt('topics'))}));
+        if (what === 'protect') return showPlan(await web.planProtectWeb(here(), {...o, branch: opt('branch', 'main')}));
+        if (what === 'pages') { if (!['on', 'off'].includes(pos[3])) throw new Error('github web pages on|off  (on: --branch main --folder / or /docs)'); return showPlan(await web.planPagesWeb(here(), {...o, on: pos[3] === 'on', branch: opt('branch', 'main'), folder: opt('folder', '/')})); }
+        if (what === 'visibility') return showPlan(await web.planVisibilityWeb(here(), {...o, to: pos[3]}));
+        if (what === 'secret') {
+          const r = await web.openSecretWeb(here(), {...o, name: pos[3]});
+          log(`\n  ${gold('Your turn in Ego Lite.')} The name ${white(String(pos[3]).toUpperCase())} is filled in. Paste the value into Secret and click Add secret.`);
+          log(dimmed('  The kit never sees the value. 값은 직접 붙여 넣어 주세요. 키트는 값을 보지 않아요.') + (r.space ? dimmed(`  (task space ${r.space})`) : ''));
+          return;
+        }
+        if (what === 'read' || what === 'status') {
+          const only = opt('only') ? list(opt('only')) : web.READ_ALL;
+          hello();
+          const r = await web.readWeb(here(), {...o, what: only, shot: flag('picture')});
+          printWeb(r);
+          if (r.shot) log(dimmed(`  picture ${r.shot}`));
+          return;
+        }
+        throw new Error('github web [read] | about | protect | pages on|off | visibility public|private | secret NAME   (and: github upload)');
+      }
+      if (sub === 'protect') {
+        const route = opt('via') === 'ego' ? 'ego' : opt('via') === 'gh' ? 'gh' : null;
+        if (route === 'ego') { const web = await import('../lib/ghweb.mjs'); return showPlan(await web.planProtectWeb(here(), {repo: opt('repo'), branch: opt('branch', 'main'), log})); }
+        const {planProtect} = await import('../lib/repo.mjs'); return showPlan(planProtect(here(), {branch: opt('branch', 'main')}));
+      }
       if (sub === 'repo-create') return showPlan(gh.planRepoCreate(here(), pos[2] || gh.repoName(here()), {pub: flag('public'), description: opt('description', '')}));
       if (sub === 'push') return showPlan(gh.planPush(here(), {branch: opt('branch')}));
       if (sub === 'pr') return showPlan(gh.planPr(here(), {title: opt('title'), body: textOpt('body'), base: opt('base', 'main'), draft: !flag('ready')}));
       if (sub === 'issue') return showPlan(gh.planIssue(here(), {title: opt('title'), body: textOpt('body'), labels: list(opt('label'))}));
       if (sub === 'release') return showPlan(gh.planRelease(here(), {tag: opt('tag'), notes: textOpt('notes'), title: opt('title')}));
       if (sub === 'pr-merge') return showPlan(gh.planMerge(here(), pos[2], {method: opt('method', 'squash')}));
-      throw new Error('github status | create | protect | repo-create | push | pr | issue | release | pr-merge');
+      throw new Error('github status | route | create | protect | web | upload | repo-create | push | pr | issue | release | pr-merge');
     }
     case 'deploy': {
       const dp = await import('../lib/deploy.mjs');
@@ -332,7 +414,13 @@ async function main() {
       if (pos[1] === 'url') { log(`  care checks ${care.setUrl(here(), pos[2])}/health from now on.`); return; }
       hello();
       log(`  ${white('Weekly check')}  ${dimmed('pull, install, test, audit, check, GitHub Actions and issues, health')}\n`);
-      const r = await care.care(here(), {log, pull: !flag('no-pull'), install: !flag('no-install'), gh: !flag('no-gh')});
+      const via = opt('via');
+      let web = null;
+      if (via === 'ego' || (!via && !(await import('../lib/ghweb.mjs')).ghState().login && (await import('../lib/ego.mjs')).egoReady())) {
+        const w = await import('../lib/ghweb.mjs');
+        web = async () => w.forCare(await w.readWeb(here(), {what: ['actions', 'issues', 'pulls', 'dependabot'], log}));
+      }
+      const r = await care.care(here(), {log, pull: !flag('no-pull'), install: !flag('no-install'), gh: !flag('no-gh'), web, preferWeb: via === 'ego'});
       care.printCare(r, log);
       if (r.stop) process.exitCode = 2;
       return;
@@ -350,7 +438,23 @@ async function main() {
       const id = pos[1];
       const p = g.listPending(here()).find((x) => x.id === id);
       if (!p) throw new Error(`No pending plan ${id || ''}. See: ${CMD} pending`);
+      // the GitHub account in this plan stays hidden on screen here too (approve runs in a new process)
+      const {hideName} = await import('../lib/privacy.mjs');
+      for (const m of JSON.stringify([p.where, p.commands]).matchAll(/github\.com[/:]([\w.-]+)\//g)) hideName(m[1]);
+      for (const c of p.commands) { const i = c.indexOf('--owner'); if (i > 0) hideName(c[i + 1]); }
       g.printPlan(p, log);
+      if (flag('rehearse')) {
+        // the browser steps up to the click that would change GitHub, then stop. git commands do not run. The plan stays waiting.
+        log(`\n  ${gold('rehearsal')}  browser steps stop before the click that changes GitHub; nothing else runs; the plan keeps waiting`);
+        let bad = 0;
+        for (const [bin, ...args] of p.commands) {
+          if (bin !== 'ego-step') { log(dimmed(`  skipped  ${bin} ${args[0]} (rehearsal)`)); continue; }
+          const r = g.realRun('ego-step', [...args, '--dry'], here());
+          if (r.status !== 0) { bad++; break; }
+        }
+        if (bad) process.exitCode = 1;
+        return;
+      }
       if (!(await confirm(p, flag('yes'), opt('code'), g.planHash(p)))) { process.exitCode = 1; return; }
       g.approve(here(), id, {out: log, expect: g.planHash(p)});
       log(`\n  ${gold('done')}  plan ${id} ran. Log: .connect-ai-dev/log.jsonl`);
@@ -383,6 +487,12 @@ async function main() {
 main().catch((e) => {
   console.error(redact(`\n  ${e.message}`));
   if (e.check) for (const f of e.check.findings.filter((x) => x.level === 'STOP')) console.error(redact(`  STOP  ${f.code}  ${f.file}`));
+  if (e.failed === 'git push') {
+    console.error(`\n  git could not sign in to GitHub, so nothing was pushed.${e.done > 0 ? ' The steps before it did run (the repository exists).' : ''}`);
+    console.error('  Install Git Credential Manager once; the next push opens GitHub in your browser and you sign in there.');
+    console.error('    macOS  brew install --cask git-credential-manager     then: github push');
+    console.error('  Tiny project, no git sign-in: github upload (in your browser, 100 files / 25 MB at most).');
+  }
   if (process.env.DEBUG) console.error(e.stack);
   process.exitCode = 1;
 });

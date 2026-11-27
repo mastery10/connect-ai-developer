@@ -185,7 +185,8 @@ test('fingerprint ignores the kit\'s own folder but sees every other change, new
 test('providers and stack: every fee has a source link and the date; every tool has a license', () => {
   for (const p of PROVIDERS_INFO.filter((x) => x.id !== 'mock')) { assert.ok(p.links.fees && p.links.fees.startsWith('https://'), p.id); assert.ok(p.test, p.id); }
   // what the kit uses is MIT or Apache-2.0; GPL/AGPL/unclear licences are ideas or left out
-  for (const s of STACK) { assert.ok(s.url.startsWith('https://github.com/')); if (!['idea', 'not used', 'compare only'].includes(s.use)) assert.ok(/^((MIT|Apache-2\.0)( \(\w+\))?)( \/ (MIT|Apache-2\.0)( \(\w+\))?)*$/.test(s.license), s.name); }
+  // Ego Lite is a free app the person installs themselves (not bundled, not open source): the only non-GitHub row
+  for (const s of STACK) { assert.ok(s.url.startsWith(s.use === 'browser' ? 'https://' : 'https://github.com/'), s.name); if (!['idea', 'not used', 'compare only', 'browser'].includes(s.use)) assert.ok(/^((MIT|Apache-2\.0|ISC)( \(\w+\))?)( \/ (MIT|Apache-2\.0|ISC)( \(\w+\))?)*$/.test(s.license), s.name); }
   assert.ok(STACK.filter((s) => /AGPL|GPL/.test(s.license)).every((s) => s.use === 'idea' || s.use === 'not used'));
   const r = cli(['providers']); assert.equal(r.status, 0); assert.match(r.stdout, /2026-11-27/);
 });
@@ -297,3 +298,4 @@ test('plan card: every row the same width, account hidden, Korean counted as two
   assert.ok(lines.some((l) => l.includes('gh repo create my-shop --private')));
 });
 import './v02.mjs';
+import './v03.mjs';
