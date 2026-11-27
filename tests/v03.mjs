@@ -56,14 +56,16 @@ function fakeEgo({routes, clicks = {}, signedOut = false}) {
     setInputFiles: async (sel, files) => calls.push(['files', sel, files.length]),
     screenshot: async ({path: f}) => { fs.writeFileSync(f, 'png'); return f; },
   };
-  const task = {spaceId: 999, page: () => p, handOff: async () => { handed = true; calls.push(['handOff']); }, waitForControl: async () => { calls.push(['waitForControl']); throw new Error('timeout'); }, finish: async (o) => calls.push(['finish', JSON.stringify(o)])};
-  return {calls, taskSpace: async () => task, handed: () => handed};
+  const task = {spaceId: 999, page: () => p, plan: async (l) => calls.push(['plan', l.length]), step: async (t) => calls.push(['step', t]), done: async () => calls.push(['done']), handOff: async () => { handed = true; calls.push(['handOff']); }, waitForControl: async () => { calls.push(['waitForControl']); throw new Error('timeout'); }, finish: async (o) => calls.push(['finish', JSON.stringify(o)])};
+  return {calls, taskSpace: async () => task, newTaskSpace: async () => task, handed: () => handed};
 }
 async function runFake(script, f) {
   const AF = Object.getPrototypeOf(async function () {}).constructor;
   let line = null;
   const con = {log: (...a) => { const s = a.join(' '); if (s.includes('__CAIDEV_RESULT__')) line = s.slice(s.indexOf('__CAIDEV_RESULT__') + 17).replace(/^[0-9a-f]{16} /, ''); }};
-  await new AF('taskSpace', 'console', script)(f.taskSpace, con);
+  // a CONNECT AI Browser script prints its result with process.stdout.write; an Ego Lite one with console.log
+  const proc = {stdout: {write: (t, cb) => { con.log(String(t).replace(/\n$/, '')); if (cb) cb(); return true; }}};
+  await new AF('taskSpace', 'newTaskSpace', 'console', 'process', script)(f.taskSpace, f.newTaskSpace, con, proc);
   return JSON.parse(line);
 }
 const useFake = (f) => { web.browser.run = (kind, params) => runFake(web.egoScript(kind, params), f); };
@@ -129,14 +131,37 @@ test('page readers on recorded GitHub pages: new form, owners, About, settings, 
   assert.deepEqual([up.found, up.direct, up.maxFiles, up.branch], [true, true, 100, 'main']);
 });
 
+test('CONNECT AI Browser: a new space as the agent developer, the plan panel, the result printed in full', async () => {
+  const E = await import('../lib/ego.mjs');
+  const s = E.wrap('await step("읽기: about"); done({status: "read"});', {space: E.spaceName('read', 'cab')}, '', {browser: 'cab', plan: web.stepPlan('read', {what: ['about']})});
+  assert.ok(s.startsWith('// connect-ai-developer on CONNECT AI Browser'));
+  assert.match(s, /await newTaskSpace\(P\.space\)/);
+  assert.match(s, /task\.plan\(\["저장소 열기","읽기: about"\]\)/);
+  assert.match(s, /await __print\(/);
+  assert.match(JSON.parse(/const P = (.*);/.exec(s)[1]).space, /^개발 직원 저장소 읽기 \d\d:\d\d$/);
+  assert.ok(!/claimTaskSpace|takeOverTaskSpace|listTaskSpaces|\btaskSpace\(/.test(s));
+  const f = fakeEgo({routes: {}});
+  const r = await runFake(s, f);
+  assert.equal(r.status, 'read');
+  assert.deepEqual(f.calls.filter((c) => ['plan', 'step', 'done'].includes(c[0])).map((c) => c[0]), ['plan', 'step', 'done']);
+  assert.ok(f.calls.some((c) => c[0] === 'finish' && c[1] === '{"keep":[]}'));
+  // the fake cab: the agent name and `nodejs` reach it
+  const bin = tmp('fakecab');
+  const got = path.join(bin, 'argv.txt');
+  fs.writeFileSync(path.join(bin, 'cab'), `#!/bin/sh\necho "$CAB_AGENT $*" > "${got}"\ncat >/dev/null\nexit 0\n`, {mode: 0o755});
+  const keep = process.env.CONNECT_AI_CAB; process.env.CONNECT_AI_CAB = path.join(bin, 'cab');
+  try { await assert.rejects(() => E.run(s, {timeoutMs: 20000}), /cab exited 0 before it finished/); } finally { if (keep === undefined) delete process.env.CONNECT_AI_CAB; else process.env.CONNECT_AI_CAB = keep; }
+  assert.equal(fs.readFileSync(got, 'utf8').trim(), 'developer nodejs');
+});
+
 test('every browser script is valid JavaScript, closes its own space, and never names another space', () => {
   const AF = Object.getPrototypeOf(async function () {}).constructor;
   for (const k of Object.keys(web.BODIES)) {
     const s = web.egoScript(k, {repo: 'a/b'});
     assert.doesNotThrow(() => new AF(s), k);
-    assert.match(s, /await taskSpace\(P\.space\)/);
+    assert.match(s, /await (taskSpace|newTaskSpace)\(P\.space\)/);
     assert.ok(!/claimTaskSpace|takeOverTaskSpace|listTaskSpaces/.test(s), k);
-    assert.match(JSON.parse(/const P = (.*);/.exec(s)[1]).space, /^connect-ai-developer /);
+    assert.match(JSON.parse(/const P = (.*);/.exec(s)[1]).space, /^(connect-ai-developer |개발 직원 )/);
   }
 });
 
@@ -176,10 +201,10 @@ test('github create --via ego: the plan fills github.com/new and keeps its pictu
   assert.match(ran[1], /^git remote add origin https:\/\/github\.com\/octo-owner\/connect-ai-dev-dryrun-1127\.git$/);
 });
 
-test('signed out in Ego Lite: the page is handed to the person, nothing is typed, the run stops with a plain message', {skip: NO_DOM}, async () => {
+test('signed out in the browser: the page is handed to the person, nothing is typed, the run stops with a plain message', {skip: NO_DOM}, async () => {
   const d = project();
   const f = fakeEgo({routes: ROUTES(), signedOut: true}); useFake(f);
-  await assert.rejects(web.planCreateWeb(d, 'x-repo', {}), /signed out in Ego Lite/);
+  await assert.rejects(web.planCreateWeb(d, 'x-repo', {}), /signed out in (CONNECT AI Browser|Ego Lite)/);
   assert.ok(f.handed(), 'handOff was called');
   assert.ok(!f.calls.some((c) => c[0] === 'fill'), 'nothing typed on the sign-in page');
   assert.ok(!f.calls.some((c) => c[0] === 'finish'), 'a space handed to the person is not closed under them');
@@ -200,7 +225,7 @@ test('github web: reads every page into one report, care uses it without gh (fai
   const act = c.findings.find((x) => x.code === 'ACTIONS');
   assert.ok(act, 'the failed workflow is a STOP'); assert.match(act.detail, /\/actions\/runs\/\d+/);
   assert.ok(c.findings.some((x) => x.code === 'DEPENDABOT_OFF'));
-  assert.match(c.steps.find((s) => s.name === 'github').detail, /Ego Lite/);
+  assert.match(c.steps.find((s) => s.name === 'github').detail, /CONNECT AI Browser|Ego Lite/);
   // later, no browser at hand: the saved read of today is used
   const c2 = await care.care(d, {pull: false, install: false, run: (bin, a, cwd) => { if (bin === 'gh') return {status: 1, out: '', err: '', missing: true}; const x = spawnSync(bin, a, {cwd, encoding: 'utf8'}); return {status: x.status, out: x.stdout || '', err: x.stderr || ''}; }});
   assert.ok(c2.findings.some((x) => x.code === 'ACTIONS'), JSON.stringify(c2.steps));
@@ -257,12 +282,18 @@ test('manage plans: About, protect, Pages, visibility (loud), secret (name only,
   assert.ok(!f.calls.some((c) => c[0] === 'files'), 'a rehearsal never chooses files (nothing leaves the computer)');
 });
 
-test('route: gh when it is signed in, Ego Lite otherwise; how git push signs in, from helper names only', () => {
+test('route: gh when it is signed in, your browser otherwise (--via cab / ego picks one); how git push signs in, from helper names only', () => {
   assert.equal(web.chooseRoute('auto', {gh: () => ({installed: true, login: 'x'}), ego: () => 'ego'}).via, 'gh');
   assert.equal(web.chooseRoute('auto', {gh: () => ({installed: true, login: null}), ego: () => 'ego'}).via, 'ego');
   assert.equal(web.chooseRoute('auto', {gh: () => ({installed: false}), ego: () => 'ego'}).via, 'ego');
   assert.throws(() => web.chooseRoute('auto', {gh: () => ({installed: false}), ego: () => null}), /Neither/);
+  const keep = process.env.CONNECT_AI_BROWSER;
   assert.throws(() => web.chooseRoute('ego', {ego: () => null}), /lite\.ego\.app/);
+  assert.equal(process.env.CONNECT_AI_BROWSER, 'ego', '--via ego picks Ego Lite for this run');
+  assert.throws(() => web.chooseRoute('cab', {ego: () => null, name: () => 'CONNECT AI Browser'}), /connect-ai-browser setup/);
+  assert.equal(process.env.CONNECT_AI_BROWSER, 'cab', '--via cab picks CONNECT AI Browser for this run');
+  assert.equal(web.chooseRoute('browser', {ego: () => 'x', name: () => 'CONNECT AI Browser'}).via, 'ego', 'the browser route is still called ego inside (ego-step)');
+  if (keep === undefined) delete process.env.CONNECT_AI_BROWSER; else process.env.CONNECT_AI_BROWSER = keep;
   const d = tmp('route'); git(d, 'init', '-q');
   const route = (helper) => { git(d, 'config', '--unset-all', 'credential.helper'); if (helper) git(d, 'config', '--add', 'credential.helper', helper); return web.pushRoute({cwd: d}).route; };
   const saved = fs.readFileSync(GITCFG, 'utf8');

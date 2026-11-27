@@ -1,7 +1,7 @@
 {
   "name": "connect-ai-developer",
   "version": "0.3.0",
-  "description": "The AI developer employee of CONNECT AI LAB: you pick payments (Toss Payments, Polar, Paddle, PayPal, Stripe), storage (22 record stores, 8 file stores) and a host (13) from cards with sourced facts; it connects them, puts the code on GitHub (private or public, through the GitHub CLI or your own browser with Ego Lite), deploys, and checks on it weekly. Pushes and deploys run only when you approve.",
+  "description": "The AI developer employee of CONNECT AI LAB: you pick payments (Toss Payments, Polar, Paddle, PayPal, Stripe), storage (22 record stores, 8 file stores) and a host (13) from cards with sourced facts; it connects them, puts the code on GitHub (private or public, through the GitHub CLI or your own browser: CONNECT AI Browser or Ego Lite), deploys, and checks on it weekly. Pushes and deploys run only when you approve.",
   "type": "module",
   "bin": {
     "connect-ai-developer": "bin/cli.mjs"
@@ -44,6 +44,7 @@
     "r2",
     "unstorage",
     "github",
+    "connect-ai-browser",
     "ego-lite",
     "browser-automation",
     "deploy",

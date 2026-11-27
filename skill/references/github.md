@@ -23,13 +23,13 @@ Then show the plan, wait for the user's yes, `DEV approve <id> --yes --code <cod
 ## Auto-deploy
 A `deploy-<host>.yml` made by `DEV deploy <host>` deploys main after the tests pass: the user picked that. Any other workflow that deploys on push: if `check` says `AUTO_DEPLOY`, change the workflow trigger from `push` to `workflow_dispatch`, or disconnect the Git integration in Vercel / Cloud Build, with the user's OK.
 
-## Without the GitHub CLI: your browser (Ego Lite)
+## Without the GitHub CLI: your browser (CONNECT AI Browser, or Ego Lite)
 
-`DEV github route` first: gh signed in, Ego Lite installed, and how `git push` will sign in.
+`DEV github route` first: gh signed in, which browser is here (CONNECT AI Browser first, Ego Lite when cab is not installed), and how `git push` will sign in. `--via cab` or `--via ego` (or `CONNECT_AI_BROWSER=cab|ego`) picks the browser; `--via ego` on older notes still means the browser route. In CONNECT AI Browser the kit is the agent `developer`, each run in a new space of its own.
 
 | Want | Command | What happens |
 |---|---|---|
-| new repo | `DEV github create <name> --private --via ego` (`--owner <org>`, `--description ".."`) | commit as above; Ego Lite fills github.com/new, picture of it on the plan card; approve: same form again, checked, Create repository, `git remote add`, `git push` |
+| new repo | `DEV github create <name> --private --via cab` (`--via ego` for Ego Lite; `--owner <org>`, `--description ".."`) | commit as above; the browser fills github.com/new, picture of it on the plan card; approve: same form again, checked, Create repository, `git remote add`, `git push` |
 | see it first | `DEV approve <id> --rehearse` | browser steps up to the click that would change GitHub, then stop; git does not run; the plan keeps waiting |
 | read everything | `DEV github web` (`--only actions,issues`) | About, visibility, rules, newest run per workflow (pass/FAIL + link), issues, PRs, Dependabot, Pages, secret names; saved for `care` |
 | About box | `DEV github web about --description ".." --topics a,b` | plan; topics are only added |
@@ -38,7 +38,7 @@ A `deploy-<host>.yml` made by `DEV deploy <host>` deploys main after the tests p
 | visibility | `DEV github web visibility public` | plan with a loud warning; the page is handed to the user, GitHub asks THEM to confirm |
 | a secret | `DEV github web secret VERCEL_TOKEN` | not a plan: name filled, page handed over, the user pastes the value and clicks Add secret |
 | no git sign-in, tiny project | `DEV github upload` | plan; the committed files only, top folder only (files in folders go with git push), one commit; refused above 100 files or 25 MB |
-| weekly care without gh | `DEV care --via ego` | Actions, issues, Dependabot read in the browser |
+| weekly care without gh | `DEV care --via cab` (or `--via ego`) | Actions, issues, Dependabot read in the browser |
 
 `git push` sign-in, best first: Git Credential Manager (the browser opens once, the user signs in), gh as git's helper, a saved keychain login, an SSH key. The kit reads only the helper names, never a token.
 

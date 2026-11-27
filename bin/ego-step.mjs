@@ -3,6 +3,7 @@
 // You do not run this yourself: the plan card shows it as `ego-step <kind> ...`, and approve runs it only after your yes.
 import fs from 'node:fs';
 import {runStep} from '../lib/ghweb.mjs';
+import {label as browserLabel} from '../lib/ego.mjs';
 import {redact} from '../lib/privacy.mjs';
 
 const [kind, ...rest] = process.argv.slice(2);
@@ -32,7 +33,7 @@ if (!a.dry) {
 try {
   const r = await runStep(kind, a, {log: say});
   const what = {created: `created ${r.url}`, saved: 'About box saved', protected: `rule saved${r.checks && r.checks !== 'none' ? ', ' + r.checks + ' required' : ''}`, already: 'already that way; nothing changed', on: `Pages on${r.after?.live ? ': ' + r.after.live : ''}`, off: 'Pages off',
-    'handed-off': 'handed to you in Ego Lite: confirm it there yourself', dry: `rehearsal: stopped before ${r.stoppedBefore}; nothing on GitHub changed${r.screenshot || r.shot ? '' : ''}`, uploaded: `uploaded in ${(r.commits || []).length} commit(s)`}[r.status] || r.status;
+    'handed-off': `handed to you in ${browserLabel()}: confirm it there yourself`, dry: `rehearsal: stopped before ${r.stoppedBefore}; nothing on GitHub changed${r.screenshot || r.shot ? '' : ''}`, uploaded: `uploaded in ${(r.commits || []).length} commit(s)`}[r.status] || r.status;
   say(`  browser  ${what}`);
   if (r.shot && fs.existsSync(r.shot)) say(`  picture  ${r.shot}`);
   process.exitCode = 0;

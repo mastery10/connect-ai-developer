@@ -23,6 +23,7 @@ None of these are copied into this package. The kit calls their command-line too
 | [Coolify](https://github.com/coollabsio/coolify) | Apache-2.0 | self-host target (your server), deployed by webhook |
 | [Dokku](https://github.com/dokku/dokku) | MIT | self-host target (your server), git push |
 | [GitHub CLI](https://github.com/cli/cli) | MIT | repo, push, PR, issue, release, merge. Called by approved plans |
+| [CONNECT AI Browser](https://github.com/wonseokjung/connect-ai-browser) (cab) | MIT, not bundled | the browser route to GitHub, first choice: your own signed-in browser, driven through `cab nodejs` as the agent `developer`, one new space per run |
 | [Ego Lite](https://lite.ego.app) (ego-browser) | free app, not bundled | the browser route to GitHub (v0.3): your own signed-in browser, driven through `ego-browser nodejs`, one task space per run |
 | [Git Credential Manager](https://github.com/git-ecosystem/git-credential-manager) | MIT | recommended for `git push`: sign-in happens in your browser. Not bundled; you install it |
 | [linkedom](https://github.com/WebReflection/linkedom) | ISC | dev dependency: the tests read recorded GitHub pages with it. Not shipped to your service |

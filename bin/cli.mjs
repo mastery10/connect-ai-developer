@@ -8,6 +8,7 @@ import readline from 'node:readline';
 import {KIT, KIT_NAME, VERSION} from '../lib/name.mjs';
 import {banner, gold, dimmed, white, soft, para, red} from '../lib/banner.mjs';
 import {redact} from '../lib/privacy.mjs';
+import {label as browserLabel} from '../lib/ego.mjs';
 
 // --name=value works the same as --name value
 const argv = process.argv.slice(2).flatMap((a) => (/^--[\w-]+=/.test(a) ? [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)] : [a]));
@@ -55,9 +56,9 @@ const HELP = `
   npx ${KIT_NAME} github status                 login, branch, remote, open PRs (reads only)
   npx ${KIT_NAME} github create <name> --private|--public   README, .gitignore, CI, Dependabot, weekly check;
                                                 then ONE plan: new repo + first push (--codeql adds CodeQL)
-        --via ego   in your browser (Ego Lite), no GitHub CLI needed: fills github.com/new, shows it, Create only on yes
-        --via gh    the GitHub CLI   (default: gh when it is signed in, else Ego Lite)   --owner <org>  --description ".."
-  npx ${KIT_NAME} github route                  gh, Ego Lite, and how git push signs in (Git Credential Manager, keychain, ssh)
+        --via cab   in your browser (CONNECT AI Browser; --via ego for Ego Lite), no GitHub CLI needed: fills github.com/new, shows it, Create only on yes
+        --via gh    the GitHub CLI   (default: gh when it is signed in, else your browser)   --owner <org>  --description ".."
+  npx ${KIT_NAME} github route                  gh, your browser, and how git push signs in (Git Credential Manager, keychain, ssh)
   npx ${KIT_NAME} github web                    read GitHub in your browser: About, visibility, rules, Actions (pass/fail + link),
                                                 issues, PRs, Dependabot, Pages, secret names. Nothing changes
   npx ${KIT_NAME} github web about --description ".." --topics a,b    plan: the About box
@@ -141,7 +142,7 @@ function printSetup(r) {
 function printWeb(r) {
   const d = r.data || {};
   const row = (k, v) => log(`  ${dimmed(k.padEnd(10))} ${v}`);
-  log(`  ${white(r.repo.replace(/^[^/]+/, '•••'))}  ${dimmed('read in your browser (Ego Lite), nothing changed')}\n`);
+  log(`  ${white(r.repo.replace(/^[^/]+/, '•••'))}  ${dimmed(`read in your browser (${browserLabel()}), nothing changed`)}\n`);
   if (d.about) row('about', `${d.about.visibility || '?'} · ${d.about.description || '(no description)'}${d.about.topics?.length ? ' · ' + d.about.topics.join(', ') : ''}${d.about.empty ? ' · empty' : ''}`);
   if (d.settings) row('settings', d.settings.noAccess ? 'no admin access' : `visibility ${d.settings.visibility || '?'}`);
   if (d.branches) row('rules', d.branches.noAccess ? 'no admin access' : d.branches.classic?.length || d.branches.rulesets?.length ? `protected: ${[...(d.branches.classic || []), ...(d.branches.rulesets || [])].join(', ')}` : 'no branch rules yet (github web protect)');
@@ -306,7 +307,7 @@ async function main() {
         const prep = prepareRepo(here(), {codeql: flag('codeql'), name: pos[2]});
         for (const w of prep.wrote) log(`  wrote    ${w}`);
         if (prep.commit) log(`  commit   ${prep.commit}`);
-        log(`  route    ${route.via === 'ego' ? 'your browser (Ego Lite)' : 'GitHub CLI (gh)'}  ${dimmed(route.why)}`);
+        log(`  route    ${route.via === 'ego' ? `your browser (${browserLabel()})` : 'GitHub CLI (gh)'}  ${dimmed(route.why)}`);
         if (route.via === 'gh') return showPlan(planCreate(here(), name, {pub: flag('public'), description: opt('description', '')}));
         const r = await web.planCreateWeb(here(), name, {pub: flag('public'), description: opt('description', ''), owner: opt('owner'), leaveOpen: flag('leave-open'), log});
         if (r.push.route === 'none') log(para('  ', 'git cannot sign in to GitHub on this computer yet, so this plan makes the repository only. ' + web.GCM_HELP.join(' '), 2, soft));
@@ -314,12 +315,15 @@ async function main() {
       }
       if (sub === 'route') {
         const web = await import('../lib/ghweb.mjs');
-        const g = web.ghState(); const e = (await import('../lib/ego.mjs')).egoReady(); const p = web.pushRoute({cwd: here(), probeSsh: flag('ssh')});
+        const E = await import('../lib/ego.mjs'); const {INSTALL_CAB} = await import('../lib/browser.mjs');
+        const g = web.ghState(); const p = web.pushRoute({cwd: here(), probeSsh: flag('ssh')});
         log(`  gh       ${g.installed ? (g.login ? 'signed in' : 'installed, not signed in') : 'not installed'}`);
-        log(`  Ego Lite ${e ? e : 'not installed (https://lite.ego.app)'}`);
+        const c = E.browserReady('cab'), e = E.egoReady();
+        log(`  CONNECT AI Browser ${c ? c.replace(/^CONNECT AI Browser /, '') : 'not installed (' + INSTALL_CAB + ')'}${E.browser() === 'cab' ? '  (in use)' : ''}`);
+        log(`  Ego Lite ${e ? e : 'not installed (https://lite.ego.app)'}${E.browser() === 'ego' ? '  (in use)' : ''}`);
         log(`  push     ${p.route}: ${p.say}`);
         if (p.route === 'none' || p.route === 'keychain') for (const l of web.GCM_HELP) log(dimmed('           ' + l));
-        try { const r = web.chooseRoute('auto'); log(`  GitHub   ${gold(r.via === 'ego' ? 'through your browser (Ego Lite)' : 'through gh')}  ${dimmed(r.why)}`); } catch (err) { log(para('  GitHub   ', err.message, 11)); }
+        try { const r = web.chooseRoute('auto'); log(`  GitHub   ${gold(r.via === 'ego' ? `through your browser (${browserLabel()})` : 'through gh')}  ${dimmed(r.why)}`); } catch (err) { log(para('  GitHub   ', err.message, 11)); }
         return;
       }
       if (sub === 'web' || sub === 'upload') {
@@ -333,7 +337,7 @@ async function main() {
         if (what === 'visibility') return showPlan(await web.planVisibilityWeb(here(), {...o, to: pos[3]}));
         if (what === 'secret') {
           const r = await web.openSecretWeb(here(), {...o, name: pos[3]});
-          log(`\n  ${gold('Your turn in Ego Lite.')} The name ${white(String(pos[3]).toUpperCase())} is filled in. Paste the value into Secret and click Add secret.`);
+          log(`\n  ${gold(`Your turn in ${browserLabel()}.`)} The name ${white(String(pos[3]).toUpperCase())} is filled in. Paste the value into Secret and click Add secret.`);
           log(dimmed('  The kit never sees the value. 값은 직접 붙여 넣어 주세요. 키트는 값을 보지 않아요.') + (r.space ? dimmed(`  (task space ${r.space})`) : ''));
           return;
         }
@@ -348,7 +352,9 @@ async function main() {
         throw new Error('github web [read] | about | protect | pages on|off | visibility public|private | secret NAME   (and: github upload)');
       }
       if (sub === 'protect') {
-        const route = opt('via') === 'ego' ? 'ego' : opt('via') === 'gh' ? 'gh' : null;
+        const want = opt('via');
+        if (want === 'cab' || want === 'ego') process.env.CONNECT_AI_BROWSER = want;
+        const route = ['ego', 'cab', 'browser'].includes(want) ? 'ego' : want === 'gh' ? 'gh' : null;
         if (route === 'ego') { const web = await import('../lib/ghweb.mjs'); return showPlan(await web.planProtectWeb(here(), {repo: opt('repo'), branch: opt('branch', 'main'), log})); }
         const {planProtect} = await import('../lib/repo.mjs'); return showPlan(planProtect(here(), {branch: opt('branch', 'main')}));
       }
@@ -414,9 +420,11 @@ async function main() {
       if (pos[1] === 'url') { log(`  care checks ${care.setUrl(here(), pos[2])}/health from now on.`); return; }
       hello();
       log(`  ${white('Weekly check')}  ${dimmed('pull, install, test, audit, check, GitHub Actions and issues, health')}\n`);
-      const via = opt('via');
+      const want = opt('via');
+      if (want === 'cab' || want === 'ego') process.env.CONNECT_AI_BROWSER = want;
+      const via = ['ego', 'cab', 'browser'].includes(want) ? 'ego' : want;
       let web = null;
-      if (via === 'ego' || (!via && !(await import('../lib/ghweb.mjs')).ghState().login && (await import('../lib/ego.mjs')).egoReady())) {
+      if (via === 'ego' || (!via && !(await import('../lib/ghweb.mjs')).ghState().login && (await import('../lib/ego.mjs')).browserReady())) {
         const w = await import('../lib/ghweb.mjs');
         web = async () => w.forCare(await w.readWeb(here(), {what: ['actions', 'issues', 'pulls', 'dependabot'], log}));
       }
