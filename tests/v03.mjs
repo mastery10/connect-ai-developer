@@ -138,7 +138,7 @@ test('ELDO: a new space as the agent developer, the plan panel, the result print
   assert.match(s, /await newTaskSpace\(P\.space\)/);
   assert.match(s, /task\.plan\(\["저장소 열기","읽기: about"\]\)/);
   assert.match(s, /await __print\(/);
-  assert.match(JSON.parse(/const P = (.*);/.exec(s)[1]).space, /^AI 개발 에이전트 저장소 읽기 \d\d:\d\d$/);
+  assert.match(JSON.parse(/const P = (.*);/.exec(s)[1]).space, /^개발 AI 에이전트 저장소 읽기 \d\d:\d\d$/);
   assert.ok(!/claimTaskSpace|takeOverTaskSpace|listTaskSpaces|\btaskSpace\(/.test(s));
   const f = fakeEgo({routes: {}});
   const r = await runFake(s, f);
@@ -161,7 +161,7 @@ test('every browser script is valid JavaScript, closes its own space, and never 
     assert.doesNotThrow(() => new AF(s), k);
     assert.match(s, /await (taskSpace|newTaskSpace)\(P\.space\)/);
     assert.ok(!/claimTaskSpace|takeOverTaskSpace|listTaskSpaces/.test(s), k);
-    assert.match(JSON.parse(/const P = (.*);/.exec(s)[1]).space, /^(connect-ai-developer |AI 개발 에이전트 )/);
+    assert.match(JSON.parse(/const P = (.*);/.exec(s)[1]).space, /^(connect-ai-developer |개발 AI 에이전트 )/);
   }
 });
 

@@ -30,7 +30,7 @@ const textOpt = (n) => opt(n + '-file') ? fs.readFileSync(opt(n + '-file'), 'utf
 function hello() {
   log(banner());
   log('  ' + white('Your AI developer.') + '  ' + gold('A web service with test payments, a database, GitHub and deploys.'));
-  log('  ' + gold('GitHub and deploys run only after your OK.') + dimmed('   AI 개발 에이전트'));
+  log('  ' + gold('GitHub and deploys run only after your OK.') + dimmed('   개발 AI 에이전트'));
   log('');
 }
 
