@@ -27,7 +27,7 @@ Claude Code, Codex, Antigravity, Cursor 채팅창에 이 한 줄 붙여 넣고 �
 | **저장공간** | 기록(DB) 22곳, 파일 8곳이에요. 같은 표준끼리 묶어 놨거든요. 그래서 같은 표준 안에서 옮길 땐 `.env` 한 줄만 바꾸면 돼요. Postgres 쪽은 이 컴퓨터 안의 PGlite, 내 서버, Supabase, Neon, Cloud SQL, RDS. MySQL, SQLite, Turso 도 있고요. 문서형, 키값형은 Firestore, MongoDB / Atlas, Redis / Upstash, Cosmos DB, Azure Table, Cloudflare KV. 파일은 내 컴퓨터, Cloudflare R2, Backblaze B2, S3, Supabase Storage, Firebase Storage, Google Cloud Storage, Azure Blob 이에요. [unstorage](https://github.com/unjs/unstorage), [db0](https://github.com/unjs/db0), [FlyDrive](https://github.com/flydrive-js/core), [PGlite](https://github.com/electric-sql/pglite) 같은 오픈소스로 만들었어요. Firestore 랑 Firebase Storage 는 아직 에뮬레이터에서만 돌아요 |
 | **처음부터 막아 둬요** | Firestore 랑 Storage 규칙은 기본이 다 막힘이에요. Postgres 표에는 RLS(표마다 접근 제한)를 켜고, 파일 버킷은 비공개예요. `.env` 템플릿에는 키 이름만 있어요. 가격은 서버가 정하고, 결제사가 보내는 알림(웹훅)은 서명을 확인해요. 금액이 다르면 결제 완료로 안 바꾸고, 실결제 키 넣으면 서버가 아예 안 켜져요 |
 | **깃허브** | `github create --private`(공개는 `--public`). README, `.gitignore`, 자동 테스트(CI, Node 20/22/24), 패키지 업데이트 알림(Dependabot), 주간 점검, 원하면 코드 보안 검사(CodeQL)까지 넣어요. `.env` 는 빼고 커밋한 다음에, 저장소 만들기랑 올리기(푸시)를 계획 하나로 보여 드려요. 브랜치 보호도 따로 계획으로 보여 드리고요 |
-| **gh 없이 깃허브** | 깃허브 CLI(gh) 없어도 돼요. 여러분들이 이미 로그인해 둔 브라우저([CONNECT AI Browser](https://github.com/wonseokjung/connect-ai-browser), 없으면 [Ego Lite](https://lite.ego.app))로 해요. `github create --private --via cab` 하면 github.com/new 에 이름, 설명, 비공개까지 채워 놓고 채운 화면을 먼저 보여 드려요. Create 버튼은 좋다고 하셔야 눌러요. 그다음에 `git push` 하는데, 로그인은 브라우저에서 직접 하시는 거라(Git Credential Manager) 키트는 토큰을 아예 못 봐요. `github web` 하면 저장소 정보, 공개 여부, 브랜치 규칙, 워크플로마다 마지막 실행이 통과인지 실패인지 링크까지, 이슈, PR, Dependabot, Pages 를 읽어 와요. `care` 도 이걸 써요. main 보호, Pages 켜고 끄기, 소개 글은 계획으로 보여 드려요. 시크릿은 이름만 채워 드리고 값은 직접 붙여 넣으세요. 공개로 바꾸는 건 깃허브가 직접 확인을 받아요 |
+| **gh 없이 깃허브** | 깃허브 CLI(gh) 없어도 돼요. 여러분들이 이미 로그인해 둔 브라우저([ELDO](https://eldobrowser.com), 없으면 [Ego Lite](https://lite.ego.app))로 해요. `github create --private --via cab` 하면 github.com/new 에 이름, 설명, 비공개까지 채워 놓고 채운 화면을 먼저 보여 드려요. Create 버튼은 좋다고 하셔야 눌러요. 그다음에 `git push` 하는데, 로그인은 브라우저에서 직접 하시는 거라(Git Credential Manager) 키트는 토큰을 아예 못 봐요. `github web` 하면 저장소 정보, 공개 여부, 브랜치 규칙, 워크플로마다 마지막 실행이 통과인지 실패인지 링크까지, 이슈, PR, Dependabot, Pages 를 읽어 와요. `care` 도 이걸 써요. main 보호, Pages 켜고 끄기, 소개 글은 계획으로 보여 드려요. 시크릿은 이름만 채워 드리고 값은 직접 붙여 넣으세요. 공개로 바꾸는 건 깃허브가 직접 확인을 받아요 |
 | **배포** | 13곳이에요. Cloud Run, Vercel, Netlify, Cloudflare Pages, Firebase Hosting, Azure Static Web Apps, Azure App Service, AWS Amplify, Fly.io, Railway, Render, 내 서버의 Coolify, Dokku. `deploy` 하면 이 프로젝트에 맞는 3곳을 보여 드려요. 무료 한도, 서울 리전 있는지, 비밀 키는 어떻게 넣는지, 되돌리는 법까지요. Dockerfile 이랑 GitHub Actions 배포 파일도 써 줘요. 이 배포 파일을 올려 두면 그다음부터는 main 에 올릴 때마다 테스트 통과한 것만 배포돼요. 처음엔 미리보기(프리뷰)부터 하고, 되돌릴 때도 계획을 먼저 보여 드려요 |
 | **매주 점검** | `care` 하면 최신 코드 받고(pull), 설치하고, 테스트 돌리고, `npm audit`, 점검, 실패한 Actions, 열린 이슈, 배포된 사이트 `/health` 까지 봐요. 보고서는 키랑 폴더 이름 가리고 남겨요. 고칠 게 있으면 `care fix` 로 새 브랜치에서 고치고 테스트 돌린 다음에, 올리기랑 초안 PR 을 계획으로 보여 드려요. 병합은 여러분들이 하시는 거예요 |
 
@@ -57,19 +57,26 @@ npx github:wonseokjung/connect-ai-developer demo
 이 컴퓨터 안에서만 돌아요. 계정도 키도 필요 없어요. 서비스 하나 만들고 테스트를 돌려요. 가입, 가짜 결제, 위조된 알림, 금액 틀린 알림, 같은 알림 두 번, 실결제 키까지요. 그다음에 일부러 실수 심어 둔 프로젝트를 점검해요. 마지막엔 배포 계획을 만들고 파일을 하나 바꿔요. 바뀐 걸 알아채고 그 계획을 막는 것까지 보여 줘요.
 
 <!-- team:start -->
-## CONNECT AI LAB의 AI 직원들
+## CONNECT AI LAB의 AI 직원들 (14명) · ELDO 브라우저
 
-AI 직원을 하나씩 오픈소스로 만들고 있어요. 필요한 직원부터 데려가 쓰세요.
+AI 직원을 오픈소스로 하나씩 만들고 있어요. 필요한 직원부터 데려가 쓰거나, [ELDO 브라우저](https://eldobrowser.com)와 [`wonseokjung/eldo`](https://github.com/wonseokjung/eldo)로 14명 전체를 한 번에 설치할 수 있어요 (`npx github:wonseokjung/eldo`).
 
 <table>
-<tr><td width="34%" valign="top"><b>AI 사업 해부 직원</b><br><a href="https://github.com/wonseokjung/reversebusiness"><code>reversebusiness</code></a></td><td valign="top">사업 웹사이트 주소 하나 주면 그 사업이 어떻게 돈 버는지 읽어 줘요.</td></tr>
-<tr><td width="34%" valign="top"><b>AI 영상 편집 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-video-motion"><code>connect-ai-video-motion</code></a></td><td valign="top">내 영상을 주면 몸을 피해서 빈자리에 모션그래픽을 넣어 줘요.</td></tr>
-<tr><td width="34%" valign="top"><b>AI 모션그래픽 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-motion"><code>connect-ai-motion</code></a></td><td valign="top">글 몇 줄 주면 모션그래픽 영상을 만들어 줘요. 찍은 영상은 없어도 돼요.</td></tr>
-<tr><td width="34%" valign="top"><b>AI 마케터 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-marketer"><code>connect-ai-marketer</code></a></td><td valign="top">내 브라우저에서 24시간 댓글, 리스닝, 업로드를 맡아요.</td></tr>
-<tr><td width="34%" valign="top"><b>AI 글쓰기 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-writer"><code>connect-ai-writer</code></a></td><td valign="top">영상 하나 주면 플랫폼마다 내 말투로 글을 쓰고 사진까지 같이 만들어 줘요.</td></tr>
-<tr><td width="34%" valign="top"><b>AI XR 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-xr"><code>connect-ai-xr</code></a></td><td valign="top">한 문장 주면 메타 퀘스트에서 열리는 XR 앱을 만들어 줘요. 컴퓨터랑 폰에서도 열려요.</td></tr>
-<tr><td width="34%" valign="top"><b>AI 세무회계 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-accountant"><code>connect-ai-accountant</code></a></td><td valign="top">영수증, 홈택스, 카드, 통장 넣으면 월 비용표랑 세무사님께 드릴 폴더가 나와요.</td></tr>
-<tr><td width="34%" valign="top"><b>AI 개발 직원</b> · <b>지금 보는 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-developer"><code>connect-ai-developer</code></a></td><td valign="top">한 문장 주면 가입, DB, 테스트 결제까지 붙은 서비스를 만들어요. 결제, 저장공간, 배포할 곳은 여러분들이 고르고, 올리고 배포하는 건 좋다고 할 때만요.</td></tr>
+<tr><td width="34%" valign="top"><b>ELDO 브라우저 · 통합 허브</b><br><a href="https://eldobrowser.com"><code>eldobrowser.com</code></a> · <a href="https://github.com/wonseokjung/eldo"><code>eldo</code></a></td><td valign="top">AI 직원이 일하는 무료 브라우저(macOS 공증 · Windows). 로그인은 한 번, 실행은 AI 직원이 맡고 결제와 인증은 대표님께 넘겨요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI 자율 회사 본사</b><br><a href="https://github.com/wonseokjung/connect-ai-autonomous-company"><code>connect-ai-autonomous-company</code></a></td><td valign="top">삶과 AI 직원, 오토메이션, ELDO 브라우저를 하나로 연결하는 로컬 AI 자율 회사 OS예요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI 개발 직원</b> · <b>지금 보는 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-developer"><code>connect-ai-developer</code></a></td><td valign="top">한 문장 주면 가입, DB, 테스트 결제까지 붙은 서비스를 만들고 GitHub와 배포까지 연결해요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI 세무회계 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-accountant"><code>connect-ai-accountant</code></a></td><td valign="top">홈택스, 카드, 통장, 메일 영수증을 모아 월 비용표와 세무사님께 드릴 폴더를 만들어요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI 마케터 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-marketer"><code>connect-ai-marketer</code></a></td><td valign="top">내 브라우저에서 24시간 댓글, 리스닝, 유튜브 업로드 마무리를 맡는 8인 마케팅팀이에요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI 글쓰기 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-writer"><code>connect-ai-writer</code></a></td><td valign="top">영상이나 주제 하나로 리서치하고 플랫폼마다 내 말투로 글과 그림 초안을 써 줘요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI 사업 분석 직원</b><br><a href="https://github.com/wonseokjung/reversebusiness"><code>reversebusiness</code></a></td><td valign="top">사업 웹사이트 주소 하나 주면 수익 구조를 6칸으로 해부하고 내 버전을 기획해요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI 이미지 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-image"><code>connect-ai-image</code></a></td><td valign="top">로컬 ComfyUI + FLUX 무료 우선, 브라우저 Gemini/ChatGPT로 플랫폼별 이미지 시리즈를 그려요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI 발표 자료 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-slides-web"><code>connect-ai-slides-web</code></a></td><td valign="top">몇 줄 메모나 기존 PPT를 3D 모션 웹 슬라이드와 실제 파워포인트(.pptx) 파일로 만들어요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI 3D 웹 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-three"><code>connect-ai-three</code></a></td><td valign="top">말 한마디로 Three.js 인터랙티브 3D 웹페이지와 프레임 정확한 영상까지 같이 만들어요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI 모션그래픽 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-motion"><code>connect-ai-motion</code></a></td><td valign="top">글 몇 줄 주면 촬영 없이 83종 씬으로 16:9와 9:16 모션그래픽 영상을 만들어 줘요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI 영상 편집 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-video-motion"><code>connect-ai-video-motion</code></a></td><td valign="top">내 영상을 주면 얼굴과 손을 피해서 빈자리에 80종 모션그래픽을 알아서 넣어 줘요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI XR 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-xr"><code>connect-ai-xr</code></a></td><td valign="top">한 문장 주면 메타 퀘스트에서 패스스루 AR과 VR로 열리는 WebXR 앱을 만들어 줘요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI 상품 사진 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-product-photo"><code>connect-ai-product-photo</code></a></td><td valign="top">폰 상품 사진 폴더를 넣으면 원본 라벨은 선명하게 살린 플랫폼별 상품컷이 나와요.</td></tr>
+<tr><td width="34%" valign="top"><b>AI 번역 직원</b><br><a href="https://github.com/wonseokjung/connect-ai-localizer"><code>connect-ai-localizer</code></a></td><td valign="top">한국어 글과 영상 자막을 내 말투 그대로 영어, 일본어, 스페인어 네이티브 글로 다시 써요.</td></tr>
 </table>
 <!-- team:end -->
 ---

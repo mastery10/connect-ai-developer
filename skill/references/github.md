@@ -23,9 +23,9 @@ Then show the plan, wait for the user's yes, `DEV approve <id> --yes --code <cod
 ## Auto-deploy
 A `deploy-<host>.yml` made by `DEV deploy <host>` deploys main after the tests pass: the user picked that. Any other workflow that deploys on push: if `check` says `AUTO_DEPLOY`, change the workflow trigger from `push` to `workflow_dispatch`, or disconnect the Git integration in Vercel / Cloud Build, with the user's OK.
 
-## Without the GitHub CLI: your browser (CONNECT AI Browser, or Ego Lite)
+## Without the GitHub CLI: your browser (ELDO, or Ego Lite)
 
-`DEV github route` first: gh signed in, which browser is here (CONNECT AI Browser first, Ego Lite when cab is not installed), and how `git push` will sign in. `--via cab` or `--via ego` (or `CONNECT_AI_BROWSER=cab|ego`) picks the browser; `--via ego` on older notes still means the browser route. In CONNECT AI Browser the kit is the agent `developer`, each run in a new space of its own.
+`DEV github route` first: gh signed in, which browser is here (ELDO first, Ego Lite when cab is not installed), and how `git push` will sign in. `--via cab` or `--via ego` (or `CONNECT_AI_BROWSER=cab|ego`) picks the browser; `--via ego` on older notes still means the browser route. In ELDO the kit is the agent `developer`, each run in a new space of its own.
 
 | Want | Command | What happens |
 |---|---|---|

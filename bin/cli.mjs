@@ -56,7 +56,7 @@ const HELP = `
   npx ${KIT_NAME} github status                 login, branch, remote, open PRs (reads only)
   npx ${KIT_NAME} github create <name> --private|--public   README, .gitignore, CI, Dependabot, weekly check;
                                                 then ONE plan: new repo + first push (--codeql adds CodeQL)
-        --via cab   in your browser (CONNECT AI Browser; --via ego for Ego Lite), no GitHub CLI needed: fills github.com/new, shows it, Create only on yes
+        --via cab   in your browser (ELDO; --via ego for Ego Lite), no GitHub CLI needed: fills github.com/new, shows it, Create only on yes
         --via gh    the GitHub CLI   (default: gh when it is signed in, else your browser)   --owner <org>  --description ".."
   npx ${KIT_NAME} github route                  gh, your browser, and how git push signs in (Git Credential Manager, keychain, ssh)
   npx ${KIT_NAME} github web                    read GitHub in your browser: About, visibility, rules, Actions (pass/fail + link),
@@ -319,7 +319,7 @@ async function main() {
         const g = web.ghState(); const p = web.pushRoute({cwd: here(), probeSsh: flag('ssh')});
         log(`  gh       ${g.installed ? (g.login ? 'signed in' : 'installed, not signed in') : 'not installed'}`);
         const c = E.browserReady('cab'), e = E.egoReady();
-        log(`  CONNECT AI Browser ${c ? c.replace(/^CONNECT AI Browser /, '') : 'not installed (' + INSTALL_CAB + ')'}${E.browser() === 'cab' ? '  (in use)' : ''}`);
+        log(`  ELDO ${c ? c.replace(/^ELDO /, '') : 'not installed (' + INSTALL_CAB + ')'}${E.browser() === 'cab' ? '  (in use)' : ''}`);
         log(`  Ego Lite ${e ? e : 'not installed (https://lite.ego.app)'}${E.browser() === 'ego' ? '  (in use)' : ''}`);
         log(`  push     ${p.route}: ${p.say}`);
         if (p.route === 'none' || p.route === 'keychain') for (const l of web.GCM_HELP) log(dimmed('           ' + l));
