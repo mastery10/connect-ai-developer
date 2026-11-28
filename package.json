@@ -1,7 +1,7 @@
 {
   "name": "connect-ai-developer",
   "version": "0.3.0",
-  "description": "The AI developer employee of CONNECT AI LAB: you pick payments (Toss Payments, Polar, Paddle, PayPal, Stripe), storage (22 record stores, 8 file stores) and a host (13) from cards with sourced facts; it connects them, puts the code on GitHub (private or public, through the GitHub CLI or your own browser: ELDO or Ego Lite), deploys, and checks on it weekly. Pushes and deploys run only when you approve.",
+  "description": "The AI developer automation agent of CONNECT AI LAB: you pick payments (Toss Payments, Polar, Paddle, PayPal, Stripe), storage (22 record stores, 8 file stores) and a host (13) from cards with sourced facts; it connects them, puts the code on GitHub (private or public, through the GitHub CLI or your own browser: ELDO or Ego Lite), deploys, and checks on it weekly. Pushes and deploys run only when you approve.",
   "type": "module",
   "bin": {
     "connect-ai-developer": "bin/cli.mjs"
@@ -51,7 +51,8 @@
     "cloud-run",
     "vercel",
     "dependabot",
-    "connect-ai-lab"
+    "connect-ai-lab",
+    "automation-agent"
   ],
   "author": "AI Mentor Jay",
   "license": "SEE LICENSE IN LICENSE",

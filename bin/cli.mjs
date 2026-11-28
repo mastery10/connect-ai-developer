@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// connect-ai-developer: the developer employee of CONNECT AI LAB.
+// connect-ai-developer: the AI developer agent of CONNECT AI LAB.
 // Makes a service with accounts, a database and payments in test mode; checks it like a reviewer;
 // and handles GitHub and deploys as plans that run only when you approve them.
 import fs from 'node:fs';
@@ -30,7 +30,7 @@ const textOpt = (n) => opt(n + '-file') ? fs.readFileSync(opt(n + '-file'), 'utf
 function hello() {
   log(banner());
   log('  ' + white('Your AI developer.') + '  ' + gold('A web service with test payments, a database, GitHub and deploys.'));
-  log('  ' + gold('GitHub and deploys run only after your OK.') + dimmed('   AI 개발 직원'));
+  log('  ' + gold('GitHub and deploys run only after your OK.') + dimmed('   AI 개발 에이전트'));
   log('');
 }
 
