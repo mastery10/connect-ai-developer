@@ -305,3 +305,4 @@ import './v04_research.mjs';
 import './v04_backends.mjs';
 import './v04_payapi.mjs';
 import './v04_recipes.mjs';
+import './v04_care.mjs';
