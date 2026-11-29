@@ -12,9 +12,12 @@ import {label as browserLabel} from '../lib/ego.mjs';
 
 // --name=value works the same as --name value
 const argv = process.argv.slice(2).flatMap((a) => (/^--[\w-]+=/.test(a) ? [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)] : [a]));
-const VALUE_FLAGS = ['db', 'pay', 'payments', 'name', 'currency', 'title', 'body', 'body-file', 'base', 'tag', 'notes', 'notes-file', 'label', 'branch', 'service', 'region', 'project', 'out', 'agent', 'dir', 'stack', 'description', 'method', 'sell', 'buyers', 'storage', 'files', 'since', 'report', 'budget', 'runs', 'records', 'target', 'url', 'image', 'version-id', 'to', 'app-id', 'code', 'via', 'owner', 'repo', 'topics', 'folder', 'only'];
+const VALUE_FLAGS = ['db', 'pay', 'payments', 'name', 'currency', 'title', 'body', 'body-file', 'base', 'tag', 'notes', 'notes-file', 'label', 'branch', 'service', 'region', 'project', 'out', 'agent', 'dir', 'stack', 'description', 'method', 'sell', 'buyers', 'storage', 'files', 'since', 'report', 'budget', 'runs', 'records', 'target', 'url', 'image', 'version-id', 'to', 'app-id', 'code', 'via', 'owner', 'repo', 'topics', 'folder', 'only',
+  'uri', 'site', 'app', 'client', 'domain', 'preset', 'host', 'value', 'type', 'priority', 'provider', 'registrar', 'registrars', 'competitor', 'competitors', 'market', 'sells', 'who', 'tlds', 'at', 'instance', 'interval', 'plans', 'tax-category', 'login'];
 const flag = (n) => argv.includes('--' + n);
 const opt = (n, d = null) => { const i = argv.indexOf('--' + n); return i >= 0 && argv[i + 1] !== undefined && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; };
+// every value of a flag given more than once (--competitor a --competitor b)
+const opts = (n) => argv.flatMap((a, i) => (a === '--' + n && argv[i + 1] !== undefined && !argv[i + 1].startsWith('--') ? [argv[i + 1]] : []));
 const pos = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && argv[i - 1].startsWith('--') && VALUE_FLAGS.includes(argv[i - 1].slice(2))));
 const cmd = flag('help') || argv.includes('-h') ? 'help' : flag('version') || argv.includes('-v') ? 'version' : pos[0] || 'help';
 const log = (...a) => console.log(...a.map((x) => (typeof x === 'string' ? redact(x) : x)));
@@ -84,11 +87,33 @@ const HELP = `
                                                 open issues; a health report, and fixes as branch + PR plans
   npx ${KIT_NAME} care fix <n>                  make fix n on a new local branch, then plan its push + draft PR
   npx ${KIT_NAME} care url <https://...>        the deployed address; care checks its /health each time
+  npx ${KIT_NAME} care pr                       after a CI fix on its care/ci-* branch: tests, then plan push + draft PR
 
   npx ${KIT_NAME} pending                       plans waiting for you
   npx ${KIT_NAME} approve <id>                  run that plan, if nothing changed since you saw it (30 min)
-        --rehearse   browser steps only, up to the click that would change GitHub; then stop (for a first look or a shoot)
+        --rehearse   browser and API steps only, up to the change (a click, a POST); then stop (for a first look or a shoot)
   npx ${KIT_NAME} reject <id>                   drop it
+
+  npx ${KIT_NAME} backend [--all]               where the data lives: Firebase, Cloud Run + Firestore or Cloud SQL, Supabase, Neon,
+                                                Turso, Cloudflare D1, or local (SQLite, PGlite): facts with sources, you pick
+  npx ${KIT_NAME} backend setup <id>            CLI first (the sign-in is yours), then a plan; connection info goes into .env
+  npx ${KIT_NAME} connect [provider] [what]     the consoles you used to click through by hand, in your browser (ELDO):
+        connect toss keys | toss webhook        test keys into .env (never shown); the webhook form filled, saved on your OK
+        connect kakao keys|redirect|on|app   naver app|keys|callback   google client|redirect
+        connect paypal keys|app|webhook   polar token|webhook|products   paddle key|webhook|products   stripe keys|webhook|listen
+        connect portone keys   cloudflare token --domain <d>   resend key
+                                                sign-in, codes, terms, business facts and payments: the gold banner, yours
+  npx ${KIT_NAME} login add kakao,naver,google  social login in the service: .env lines and the callback addresses to register
+  npx ${KIT_NAME} legal [--market korea|world|both]   terms, privacy and refund page frames with the law cited; every business
+                                                fact is a blank you fill (never invented). legal check lists the blanks
+  npx ${KIT_NAME} research "one sentence" --competitor <url> (3 to 5)   a one-page revenue plan: competitors as read,
+                                                pricing ideas marked as estimates, payment fit, costs, legal, sources
+  npx ${KIT_NAME} domain search <name>          free or taken (RDAP) with prices read from the registrar API, dated
+  npx ${KIT_NAME} domain prices|buy <name.tld>  prices as each registrar shows them; buy opens the checkout and STOPS: you pay
+  npx ${KIT_NAME} domain dns <name.tld> --preset github-pages|vercel|cloudrun|firebase|custom   plan: records + check
+  npx ${KIT_NAME} domain email <name.tld>       plan: the domain in Resend and its DNS records
+  npx ${KIT_NAME} adopt [payments|login|legal|db] [ids]   an app you already have: what it uses, then new files under
+                                                connect-ai/ on a new branch and the wiring steps; nothing of yours is edited
 
   npx ${KIT_NAME} install-skill                 add the agent skill (Claude Code, Codex, Antigravity, Cursor, Gemini)
   npx ${KIT_NAME} doctor                        Node, git, gh, Stripe / Firebase / Supabase / Vercel / gcloud CLIs, skill
@@ -413,11 +438,13 @@ async function main() {
       if (pos[1] === 'fix') {
         const r = care.fix(here(), pos[2], {log});
         log(`  branch   ${r.branch}`);
+        if (r.ci) { if (r.ci.log) log(`  log      ${r.ci.log}  ${dimmed('(the failed run, keys hidden)')}`); if (r.ci.url) log(dimmed(`  run      ${r.ci.url}`)); log(`  next     ${gold(r.next)}`); return; }
         if (!r.plans.length) log(dimmed('  No GitHub remote yet: the fix stays on this branch. github create makes the repository.'));
         for (const p of r.plans) await showPlan(p);
         return;
       }
       if (pos[1] === 'url') { log(`  care checks ${care.setUrl(here(), pos[2])}/health from now on.`); return; }
+      if (pos[1] === 'pr') { const r = care.pr(here(), {log}); if (!r.plans.length) log(dimmed('  No GitHub remote yet: the fix stays on this branch.')); for (const p of r.plans) await showPlan(p); return; }
       hello();
       log(`  ${white('Weekly check')}  ${dimmed('pull, install, test, audit, check, GitHub Actions and issues, health')}\n`);
       const want = opt('via');
@@ -453,11 +480,11 @@ async function main() {
       g.printPlan(p, log);
       if (flag('rehearse')) {
         // the browser steps up to the click that would change GitHub, then stop. git commands do not run. The plan stays waiting.
-        log(`\n  ${gold('rehearsal')}  browser steps stop before the click that changes GitHub; nothing else runs; the plan keeps waiting`);
+        log(`\n  ${gold('rehearsal')}  browser and API steps stop before anything changes; git and gh do not run; the plan keeps waiting`);
         let bad = 0;
         for (const [bin, ...args] of p.commands) {
-          if (bin !== 'ego-step') { log(dimmed(`  skipped  ${bin} ${args[0]} (rehearsal)`)); continue; }
-          const r = g.realRun('ego-step', [...args, '--dry'], here());
+          if (!g.KIT_STEPS.includes(bin)) { log(dimmed(`  skipped  ${bin} ${args[0]} (rehearsal)`)); continue; }
+          const r = g.realRun(bin, [...args, '--dry'], here());
           if (r.status !== 0) { bad++; break; }
         }
         if (bad) process.exitCode = 1;
@@ -471,6 +498,12 @@ async function main() {
     case 'reject': {
       const {reject} = await import('../lib/gate.mjs');
       reject(here(), pos[1]); log(`  dropped ${pos[1]}`); return;
+    }
+
+    case 'backend': case 'connect': case 'login': case 'legal': case 'research': case 'domain': case 'adopt': {
+      if (!['legal'].includes(cmd) || pos[1] !== 'check') hello();
+      const {run} = await import('../lib/commands.mjs');
+      return run(cmd, {pos, opt, opts, flag, log, here, list, showPlan, CMD});
     }
 
     case 'doctor': { hello(); const {doctor} = await import('../lib/doctor.mjs'); doctor({log}); return; }
