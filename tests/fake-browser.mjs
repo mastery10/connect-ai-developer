@@ -7,7 +7,7 @@ let parseHTML = null;
 try { ({parseHTML} = await import('linkedom')); } catch {}
 export const NO_DOM = parseHTML ? false : 'linkedom is a dev dependency (npm install in the kit)';
 
-// routes: {urlPrefix: html | (url) => html}. The longest matching prefix wins.
+// routes: {urlPrefix: html | (url) => html | {redirect: url}}. The longest matching prefix wins.
 // clicks: {selectorPart: (doc, load, url) => void}: what a click on a matching selector does (load(url) moves the page).
 // human: what the person does when the space is handed to them: (doc, load) => void, or null = they never come back.
 export function fakeBrowser({routes = {}, clicks = {}, human = null, files = {}} = {}) {
@@ -15,8 +15,11 @@ export function fakeBrowser({routes = {}, clicks = {}, human = null, files = {}}
   let cur = null, curUrl = 'about:blank';
   const load = (url) => {
     const key = Object.keys(routes).sort((a, b) => b.length - a.length).find((k) => url === k || url.startsWith(k));
-    const v = key ? routes[key] : '<html><head><title>Not found</title></head><body>404</body></html>';
-    cur = parseHTML(typeof v === 'function' ? v(url) : v).document; curUrl = url;
+    let v = key ? routes[key] : '<html><head><title>Not found</title></head><body>404</body></html>';
+    if (typeof v === 'function') v = v(url);
+    // {redirect: url}: the site sends you elsewhere (a console that is signed out goes to its sign-in page)
+    if (v && typeof v === 'object' && v.redirect) return load(v.redirect);
+    cur = parseHTML(v).document; curUrl = url;
   };
   const el = (sel) => { try { return cur.querySelector(String(sel).replace(/^loc=css:/, '')); } catch { return null; } };
   const ev = (fnOrStr, arg) => {
