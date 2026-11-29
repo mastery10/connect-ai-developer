@@ -10,8 +10,11 @@ export const NO_DOM = parseHTML ? false : 'linkedom is a dev dependency (npm ins
 // routes: {urlPrefix: html | (url) => html | {redirect: url}}. The longest matching prefix wins.
 // clicks: {selectorPart: (doc, load, url) => void}: what a click on a matching selector does (load(url) moves the page).
 // human: what the person does when the space is handed to them: (doc, load) => void, or null = they never come back.
-export function fakeBrowser({routes = {}, clicks = {}, human = null, files = {}} = {}) {
+// navigating: the first n reads of the page fail the way a real browser fails while a redirect replaces the page.
+// slow: url prefixes whose page shows but never finishes loading (goto times out after the page is there).
+export function fakeBrowser({routes = {}, clicks = {}, human = null, files = {}, navigating = 0, slow = []} = {}) {
   const calls = [];
+  let moving = navigating;
   let cur = null, curUrl = 'about:blank';
   const load = (url) => {
     const key = Object.keys(routes).sort((a, b) => b.length - a.length).find((k) => url === k || url.startsWith(k));
@@ -28,12 +31,12 @@ export function fakeBrowser({routes = {}, clicks = {}, human = null, files = {}}
   };
   const page = {
     label: 'p1',
-    goto: async (u) => { calls.push(['goto', u]); load(u); },
+    goto: async (u) => { calls.push(['goto', u]); load(u); if (slow.some((x) => u.startsWith(x))) throw new Error('page.goto: Timeout 60000ms exceeded.'); },
     reload: async () => load(curUrl), url: async () => curUrl, title: async () => (cur?.querySelector('title')?.textContent || ''),
     waitForLoadState: async () => {}, waitForTimeout: async () => {}, waitForNetworkIdle: async () => {},
     waitForSelector: async (sel) => { if (!el(sel)) throw new Error('timeout waiting for ' + sel); },
     waitForFunction: async () => true, waitForURL: async () => {},
-    evaluate: async (f, a) => ev(f, a),
+    evaluate: async (f, a) => { if (moving > 0) { moving--; calls.push(['navigating']); throw new Error('page.evaluate: Execution context was destroyed, most likely because of a navigation'); } return ev(f, a); },
     fill: async (sel, v) => { calls.push(['fill', sel, v]); const e = el(sel); if (!e) throw new Error('fill: no ' + sel); e.setAttribute('value', v); e.value = v; },
     type: async (sel, v) => { calls.push(['type', sel, v]); const e = el(sel); if (e) { e.setAttribute('value', v); e.value = v; } },
     check: async (sel) => { calls.push(['check', sel]); const e = el(sel); if (e) { e.setAttribute('checked', ''); e.checked = true; } },

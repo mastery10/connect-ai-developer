@@ -362,3 +362,24 @@ test('ops.env: the DNS and mail tokens stay out of git (the folder is ignored), 
   git('add', '-f', '.connect-ai-dev/ops.env');
   assert.ok(runCheck(dir).findings.some((f) => f.code === 'ENV_TRACKED' && f.file === '.connect-ai-dev/ops.env'), 'tracked is a STOP');
 });
+
+test('a page that redirects while it is read, or never finishes loading (both seen live): read again, not an error', {skip: NO_DOM}, async () => {
+  const dir = tmp(); fs.writeFileSync(path.join(dir, '.gitignore'), 'node_modules\n');
+  const k = tossKeys();
+  const f = fakeBrowser({routes: {'https://developers.tosspayments.com/my/api-keys': TOSS_KEYS(k)}, navigating: 3});
+  useFake(f);
+  const r = await R.readRecipe(dir, 'toss-keys', {}, {});
+  assert.equal(r.status, 'read');
+  assert.ok(f.calls.filter((c) => c[0] === 'navigating').length === 3);
+  assert.ok(envOf(dir).includes('TOSS_SECRET_KEY=' + k.gsk));
+  // a console that never finishes loading (seen live on Stripe): read as it is
+  const dir3 = tmp();
+  useFake(fakeBrowser({routes: {'https://developers.tosspayments.com/my/api-keys': TOSS_KEYS(k)}, slow: ['https://developers.tosspayments.com/']}));
+  assert.equal((await R.readRecipe(dir3, 'toss-keys', {}, {})).status, 'read');
+  assert.ok(envOf(dir3).includes('TOSS_CLIENT_KEY=' + k.gck));
+  // a page that never settles still ends as an error, after a few tries, with nothing written
+  const dir2 = tmp();
+  useFake(fakeBrowser({routes: {'https://developers.tosspayments.com/my/api-keys': TOSS_KEYS(k)}, navigating: 1000}));
+  await assert.rejects(() => R.readRecipe(dir2, 'toss-keys', {}, {}), /navigation/);
+  assert.equal(envOf(dir2), '');
+});
