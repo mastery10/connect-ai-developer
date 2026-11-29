@@ -343,3 +343,22 @@ test('connect map: every provider command names a known recipe; read recipes run
   await assert.rejects(() => R.planRecipe(tmp(), 'toss-keys', {}), /only reads/);
   assert.match(R.sayResult({status: 'waiting-sign-in'}), /sign in yourself/);
 });
+
+test('ops.env: the DNS and mail tokens stay out of git (the folder is ignored), and check stops when git would take it', async () => {
+  const {putEnv} = await import('../lib/envfile.mjs');
+  const {check: runCheck} = await import('../lib/check.mjs');
+  const dir = tmp();
+  const git = (...a) => spawnSync('git', a, {cwd: dir, encoding: 'utf8'});
+  git('init', '-q');
+  fs.writeFileSync(path.join(dir, '.gitignore'), 'node_modules/\n');
+  const out = putEnv(path.join(dir, '.connect-ai-dev', 'ops.env'), {CLOUDFLARE_API_TOKEN: rand(40)});
+  assert.equal(out[0].status, 'written');
+  assert.match(fs.readFileSync(path.join(dir, '.gitignore'), 'utf8'), /^\.connect-ai-dev\/$/m);
+  assert.equal(git('check-ignore', '-q', '.connect-ai-dev/ops.env').status, 0);
+  // a project that took the line out again: check says STOP before anything is committed
+  fs.writeFileSync(path.join(dir, '.gitignore'), 'node_modules/\n');
+  const r = runCheck(dir);
+  assert.ok(r.findings.some((f) => f.code === 'ENV_NOT_IGNORED' && f.file === '.connect-ai-dev/ops.env'), 'not ignored is a STOP');
+  git('add', '-f', '.connect-ai-dev/ops.env');
+  assert.ok(runCheck(dir).findings.some((f) => f.code === 'ENV_TRACKED' && f.file === '.connect-ai-dev/ops.env'), 'tracked is a STOP');
+});
