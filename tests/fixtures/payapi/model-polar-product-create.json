@@ -1,0 +1,1 @@
+{"id": "{{ID}}", "name": "{{NAME}}", "description": null, "recurring_interval": null, "is_recurring": false, "is_archived": false, "prices": [{"id": "price-2", "amount_type": "fixed", "is_archived": false, "price_currency": "usd", "price_amount": 2500}]}

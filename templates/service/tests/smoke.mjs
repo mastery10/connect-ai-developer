@@ -4,13 +4,14 @@
 // and the legal pages with the business footer.
 // No network: Stripe is checked with a fake fetch and a self-signed webhook.
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import http from 'node:http';
 import {startServer} from '../server.mjs';
-import {signStripe, signMock, signPaddle} from '../lib/webhooks.mjs';
+import {signStripe, signMock, signPaddle, signStandard} from '../lib/webhooks.mjs';
 import {guardTestMode} from '../lib/env.mjs';
 import {redirectUris} from '../lib/oauth.mjs';
 import {checkPassword} from '../lib/auth.mjs';
@@ -359,5 +360,61 @@ try {
     r = await go('/terms'); assert.equal(r.status, 404); r = await go('/'); assert.ok(!r.text.includes('href="/terms"'));
     ok('no legal/ folder: no pages and no links');
   } finally { await s6.close(); fs.rmSync(t6, {recursive: true, force: true}); }
+  // PortOne V2: the page, the lookup after the return, amount and LIVE channel refused, the webhook, refunds (fake API)
+  const pay7 = {};
+  const calls7 = [];
+  const fake7 = async (url, init = {}) => {
+    const u = String(url); calls7.push({method: init.method || 'GET', url: u, headers: init.headers || {}, body: init.body ? String(init.body) : ''});
+    const J = (o, status = 200) => ({ok: status < 400, status, text: async () => JSON.stringify(o)});
+    const m = /^https:\/\/api\.portone\.io\/payments\/([^/]+)(\/cancel)?$/.exec(u);
+    if (m && m[2]) { const b = JSON.parse(init.body); return J({cancellation: {status: 'SUCCEEDED', id: 'cancel-1', totalAmount: b.amount ?? b.currentCancellableAmount}}); }
+    if (m && pay7[decodeURIComponent(m[1])]) return J(pay7[decodeURIComponent(m[1])]);
+    return J({type: 'PAYMENT_NOT_FOUND', message: 'no payment'}, 404);
+  };
+  const whsec7 = crypto.randomBytes(24).toString('base64'); // PortOne's secret is base64; here without the whsec_ prefix
+  const t7 = fs.mkdtempSync(path.join(os.tmpdir(), 'svc-portone-'));
+  const env7 = {DB: 'json', PAYMENTS: 'portone', APP_NAME: 'P1', PORTONE_STORE_ID: 'store-test-1', PORTONE_CHANNEL_KEY: 'channel-key-test-1', PORTONE_API_SECRET: fk('portone', 'api', 'secret'), PORTONE_WEBHOOK_SECRET: whsec7, PORTONE_TEST: '1'};
+  const s7 = await startServer({dir: DIR, dataDir: t7, env: env7, port: 0, fetch: fake7, log: () => {}});
+  try {
+    const P = client(s7.url);
+    await P.signUp('po@example.com');
+    const pc = P.csrfOf((await P.go('/pricing')).text);
+    const buy = async () => { const x = await P.go('/checkout', {method: 'POST', form: {plan: 'starter', provider: 'portone', csrf: pc}}); assert.match(x.loc, /^\/pay\/portone\/ord_/); return x.loc.split('/')[3]; };
+    const o1 = await buy();
+    const pg = await fetch(`${s7.url}/pay/portone/${o1}`, {headers: {cookie: [...P.jar].map(([k, v]) => `${k}=${v}`).join('; ')}});
+    const html = await pg.text();
+    assert.equal(pg.status, 200); assert.ok(html.includes('https://cdn.portone.io/v2/browser-sdk.js') && html.includes('/portone.js') && html.includes(`data-payment="${o1}"`) && html.includes('data-amount="9900"'));
+    assert.ok(!html.includes(env7.PORTONE_API_SECRET)); assert.match(pg.headers.get('content-security-policy'), /cdn\.portone\.io/);
+    ok('PortOne: checkout opens our page with the SDK, store and channel key; the API secret never reaches the page');
+    pay7[o1] = {id: o1, storeId: 'store-test-1', status: 'PAID', amount: {total: 9900, paid: 9900, cancelled: 0}, currency: 'KRW', channel: {type: 'TEST'}};
+    let rr = await P.go(`/pay/return/portone?order=${o1}&paymentId=${o1}`); assert.equal(rr.loc, '/dashboard');
+    let po = await s7.store.get('orders', o1); assert.equal(po.status, 'paid'); assert.equal(po.paymentRef, o1);
+    const look = calls7.find((c) => c.url === `https://api.portone.io/payments/${o1}`); assert.equal(look.headers.Authorization, 'PortOne ' + env7.PORTONE_API_SECRET);
+    const o2 = await buy(); pay7[o2] = {...pay7[o1], id: o2, amount: {total: 100}};
+    await P.go(`/pay/return/portone?order=${o2}&paymentId=${o2}`); assert.equal((await s7.store.get('orders', o2)).status, 'amount_mismatch');
+    const o3 = await buy(); pay7[o3] = {...pay7[o1], id: o3, channel: {type: 'LIVE'}};
+    await P.go(`/pay/return/portone?order=${o3}&paymentId=${o3}`); assert.equal((await s7.store.get('orders', o3)).status, 'refused_live');
+    const o4 = await buy(); pay7[o4] = {...pay7[o1], id: o4, storeId: 'someone-else'};
+    await P.go(`/pay/return/portone?order=${o4}&paymentId=${o4}&code=FAILURE_TYPE_PG`); await P.go(`/pay/return/portone?order=${o4}&paymentId=${o4}`);
+    assert.equal((await s7.store.get('orders', o4)).status, 'pending');
+    ok('PortOne return: PortOne is asked (PAID, amount, store, channel); a wrong amount, a LIVE channel, another store or an error code never marks it paid');
+    const o5 = await buy(); pay7[o5] = {...pay7[o1], id: o5};
+    const ev7 = JSON.stringify({type: 'Transaction.Paid', timestamp: new Date().toISOString(), data: {paymentId: o5, storeId: 'store-test-1', transactionId: 'tx-1'}});
+    assert.equal((await s7.webhook('portone', ev7, {'webhook-id': 'msg_1', 'webhook-timestamp': String(Math.floor(Date.now() / 1000)), 'webhook-signature': 'v1,AAAA'}))[0], 400);
+    assert.equal((await s7.webhook('portone', ev7, signStandard(ev7, 'whsec_' + crypto.randomBytes(24).toString('base64'), 'msg_1')))[0], 400);
+    assert.equal((await s7.webhook('portone', ev7, signStandard(ev7, 'whsec_' + whsec7, 'msg_1')))[0], 200);
+    assert.equal((await s7.store.get('orders', o5)).status, 'paid');
+    assert.equal((await s7.webhook('portone', ev7, signStandard(ev7, 'whsec_' + whsec7, 'msg_1')))[1], 'duplicate');
+    ok('PortOne webhook: Standard Webhooks signature (forged and wrong secret refused), then the payment is looked up; the same message twice is a duplicate');
+    const {portone} = PROVIDERS;
+    await assert.rejects(portone.createCheckout({id: 'x', currency: 'KRW'}, {env: {...env7, PORTONE_TEST: ''}, baseUrl: 'http://127.0.0.1'}), /PORTONE_TEST=1/);
+    await assert.rejects(portone.refund({id: o1, currency: 'KRW', amountMinor: 9900, paymentRef: o1}, {amountMinor: 9900, full: true}, {env: {...env7, PORTONE_TEST: '0'}, fetch: fake7}), /PORTONE_TEST=1/);
+    let rf = await portone.refund({id: o1, currency: 'KRW', amount: 9900, amountMinor: 9900, paymentRef: o1}, {amountMinor: 1000, full: false, reason: '일부 환불'}, {env: env7, fetch: fake7});
+    let cc = calls7.filter((c) => c.url === `https://api.portone.io/payments/${o1}/cancel`).pop();
+    assert.equal(cc.method, 'POST'); assert.deepEqual(JSON.parse(cc.body), {reason: '일부 환불', currentCancellableAmount: 9900, amount: 1000}); assert.equal(rf.status, 'refunded'); assert.equal(rf.amount, 1000);
+    rf = await portone.refund({id: o1, currency: 'KRW', amount: 9900, amountMinor: 9900, paymentRef: o1, refunds: [{status: 'refunded', amountMinor: 1000}]}, {amountMinor: 8900, full: false}, {env: env7, fetch: fake7});
+    cc = calls7.filter((c) => c.url === `https://api.portone.io/payments/${o1}/cancel`).pop(); assert.equal(JSON.parse(cc.body).currentCancellableAmount, 8900);
+    ok('PortOne refund: POST /payments/{id}/cancel with currentCancellableAmount from our records (a repeat cannot refund twice); test channel only');
+  } finally { await s7.close(); fs.rmSync(t7, {recursive: true, force: true}); }
   console.log(`\n${n} passed`);
 } finally { await s.close(); fs.rmSync(tmp, {recursive: true, force: true}); }

@@ -47,7 +47,7 @@ export async function startServer({dir = HERE, dataDir = dir, env = {...process.
   if (!providers.length) { if (!env.MOCK_WEBHOOK_SECRET) env.MOCK_WEBHOOK_SECRET = crypto.randomBytes(24).toString('base64url'); providers.push('mock'); }
   // each note: one line that says what happened, then one line that says what to do
   // Korean particles follow the last sound of the name: 토스는 / 페이팔은
-  const batchim = {paypal: true, mock: true};
+  const batchim = {paypal: true, mock: true, portone: true};
   const nm = (id, a, b) => provider(id).short + (batchim[id] ? a : b);
   const notes = waiting.map((w) => `${provider(w.id).short} 테스트 키가 아직 없어서 ${nm(w.id, '은', '는')} 잠깐 꺼 뒀어요. 지금은 ${providers.map((p) => (p === 'mock' ? 'mock 테스트' : provider(p).short)).join(', ')} 결제로 열려요.\n.env에 ${w.missing.join(', ')}를 붙여 넣고 다시 켜면 ${nm(w.id, '이', '가')} 나와요.`);
   // the store you picked has no keys (or no package) on this computer yet: here the service still opens on
@@ -214,6 +214,7 @@ export async function startServer({dir = HERE, dataDir = dir, env = {...process.
 
       if (p === '/style.css') return static_(res, 'style.css', 'text/css; charset=utf-8');
       if (p === '/toss.js') return static_(res, 'toss.js', 'text/javascript; charset=utf-8');
+      if (p === '/portone.js') return static_(res, 'portone.js', 'text/javascript; charset=utf-8');
       if (p === '/health') { res.writeHead(200, {'Content-Type': 'application/json'}); return res.end(JSON.stringify({ok: true, db: store.kind, payments: providers})); }
 
       if (p === '/' && req.method === 'GET') return send(res, 200, page('홈', `<section class="hero"><h1>${esc(env.HEADLINE || '여기에 서비스 한 줄 소개')}</h1><p>${esc(env.SUBLINE || '무엇을 해 주는지, 누구를 위한 건지 한 문장으로.')}</p><a class="btn big" href="/pricing">가격 보기</a></section>`, me));
@@ -424,6 +425,16 @@ export async function startServer({dir = HERE, dataDir = dir, env = {...process.
         const order = await mine(p.split('/')[3]);
         if (!order || order.provider !== 'toss' || order.status !== 'pending') return send(res, 404, page('없음', '<p>주문을 찾을 수 없어요.</p>', me));
         return send(res, 200, page('결제', `<div class="box"><h1>${esc(order.planName)}</h1><p>${esc(money(order.amount, order.currency))}</p><div id="toss" data-client-key="${esc(env.TOSS_CLIENT_KEY)}" data-order="${esc(order.id)}" data-amount="${esc(order.amount)}" data-name="${esc(order.planName)}" data-customer="${esc('cust_' + crypto.createHash('sha256').update(me.user.id).digest('hex').slice(0, 32))}" data-success="${esc(baseUrl)}/pay/return/toss?order=${esc(order.id)}" data-fail="${esc(baseUrl)}/pricing"></div><div id="payment-method"></div><div id="agreement"></div><button class="btn" id="pay">결제하기 (테스트)</button></div><script src="https://js.tosspayments.com/v2/standard"></script><script src="/toss.js"></script>`, me));
+      }
+
+      // PortOne's window comes from the payment company the channel uses (its scripts and frames are on their own hosts),
+      // so only this page allows https scripts and frames. Nothing on it comes from the buyer except escaped order fields.
+      if (p.startsWith('/pay/portone/') && providers.includes('portone') && req.method === 'GET') {
+        const order = await mine(p.split('/')[3]);
+        if (!order || order.provider !== 'portone' || order.status !== 'pending') return send(res, 404, page('없음', '<p>주문을 찾을 수 없어요.</p>', me));
+        const back = `${baseUrl}/pay/return/portone?order=${order.id}`;
+        return send(res, 200, page('결제', `<div class="box"><h1>${esc(order.planName)}</h1><p>${esc(money(order.amount, order.currency))}</p><div id="portone" data-store="${esc(env.PORTONE_STORE_ID)}" data-channel="${esc(env.PORTONE_CHANNEL_KEY)}" data-payment="${esc(order.id)}" data-name="${esc(order.planName)}" data-amount="${esc(order.amount)}" data-redirect="${esc(back)}"></div><p class="note" id="portone-error" hidden></p><button class="btn" id="pay">결제하기 (테스트 채널)</button></div><script src="https://cdn.portone.io/v2/browser-sdk.js"></script><script src="/portone.js"></script>`, me),
+          {'Content-Security-Policy': "default-src 'self'; script-src 'self' https://cdn.portone.io https:; frame-src https:; connect-src 'self' https:; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'"});
       }
 
       if (p.startsWith('/pay/return/') && req.method === 'GET') {

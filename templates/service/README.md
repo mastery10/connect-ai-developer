@@ -9,9 +9,9 @@ npm test         # sign up, mock payment, webhooks, social login, refunds, legal
 
 | File | What |
 |---|---|
-| `server.mjs` | pages and routes: `/`, `/pricing`, `/signup`, `/login`, `/dashboard`, `/checkout`, `/pay/return/<provider>`, `/webhooks/<provider>`, `/auth/<kakao\|naver\|google>/start` and `/callback`, `/orders/<id>/refund-request`, `/admin`, `/terms`, `/privacy`, `/refund-policy` |
+| `server.mjs` | pages and routes: `/`, `/pricing`, `/signup`, `/login`, `/dashboard`, `/checkout`, `/pay/toss/<order>`, `/pay/portone/<order>`, `/pay/return/<provider>`, `/webhooks/<provider>`, `/auth/<kakao\|naver\|google>/start` and `/callback`, `/orders/<id>/refund-request`, `/admin`, `/terms`, `/privacy`, `/refund-policy` |
 | `lib/plans.mjs` | your plans and prices (the only place a price lives) |
-| `lib/payments/index.mjs` | mock, Toss Payments, Polar, Paddle, PayPal, Stripe, Lemon Squeezy, all in test mode, with refunds |
+| `lib/payments/index.mjs` | mock, Toss Payments, PortOne, Polar, Paddle, PayPal, Stripe, Lemon Squeezy, all in test mode, with refunds |
 | `lib/webhooks.mjs` | signature checks |
 | `lib/auth.mjs` | accounts and sessions |
 | `lib/oauth.mjs` | Kakao, Naver and Google login (OAuth 2.0 code flow, state, PKCE for Google) |
@@ -19,6 +19,12 @@ npm test         # sign up, mock payment, webhooks, social login, refunds, legal
 | `lib/store.mjs` | json, sqlite, firestore (emulator), supabase, sql, kv |
 | `legal/` | `business.json` and the page frames (when you add them: `connect-ai-developer` writes them, you fill them) |
 | `.env` | settings and TEST keys. Never commit it |
+
+## PortOne (포트원)
+
+One integration for many Korean payment companies (PG). The buyer pays in PortOne's window on `/pay/portone/<order>`; then the server asks PortOne (`GET https://api.portone.io/payments/{paymentId}`, header `Authorization: PortOne <V2 API Secret>`) and marks the order paid only when PortOne says `PAID`, the store is yours and `amount.total` equals the order. A `Transaction.Paid` webhook (`PORTONE_WEBHOOK_SECRET`, Standard Webhooks) is checked the same way: signature first, then the lookup.
+
+Test or live is a setting of the channel, not of the key, so the keys cannot show it. Add a channel with 환경 테스트 in the PortOne console (결제 연동, 채널 관리), put its channel key in `PORTONE_CHANNEL_KEY`, and only then set `PORTONE_TEST=1` yourself. A payment PortOne reports from a LIVE channel is refused anyway. Source: https://developers.portone.io/opi/ko/integration/ready/readme?v=v2 and https://developers.portone.io/opi/ko/integration/start/v2/checkout?v=v2
 
 ## Social login
 
@@ -51,6 +57,7 @@ The buyer presses 환불 요청 on a paid order in 내 계정. An admin (an emai
 | Toss Payments | `POST /v1/payments/{paymentKey}/cancel`, Idempotency-Key | done |
 | PayPal | `POST /v2/payments/captures/{capture_id}/refund` (sandbox), PayPal-Request-Id | done or 환불 처리 중 |
 | Stripe | `POST /v1/refunds` on the payment_intent, Idempotency-Key, test keys only | done or 환불 처리 중 |
+| PortOne | `POST /payments/{paymentId}/cancel` with `currentCancellableAmount` (what is left by this service's records), test channel only | done or 환불 처리 중 |
 | Polar | `POST /v1/refunds/` (sandbox); Polar keeps its fee | 환불 처리 중 until Polar finishes |
 | Paddle | `POST /adjustments` (sandbox), full refunds; Paddle may review a refund first | 환불 처리 중; a partial refund is 대시보드에서 직접 환불 |
 | Lemon Squeezy | none | 대시보드에서 직접 환불 |

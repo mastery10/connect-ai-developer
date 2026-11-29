@@ -1,0 +1,1 @@
+{"id": "we_1Mr5jULkdIwHu7ix1ibLTM0y", "object": "webhook_endpoint", "api_version": null, "application": null, "created": 1680122196, "description": "P (connect-ai-developer)", "enabled_events": ["checkout.session.completed", "checkout.session.async_payment_succeeded"], "livemode": false, "metadata": {}, "secret": "{{SECRET}}", "status": "enabled", "url": "{{URL}}"}

@@ -4,8 +4,8 @@
 //   parseWebhook(raw, headers, {env, fetch}) -> {ok, eventId, orderId, status, amount, currency}   (may be async)
 //   refund(order, {amount, amountMinor, full, reason, key}, {env, fetch}) -> {status: 'refunded'|'pending'|'manual', ref, amount}
 // paymentRef (from handleReturn or the webhook) is what a refund needs later: Toss paymentKey, PayPal capture id,
-// Stripe payment_intent, Polar order id, Paddle transaction id. Refunds go to the same test / sandbox endpoints only.
-// Toss and PayPal webhooks are not trusted by their body: the server asks the provider's own API about the payment.
+// Stripe payment_intent, Polar order id, Paddle transaction id, PortOne paymentId. Refunds go to the same test / sandbox endpoints only.
+// Toss, PayPal and PortOne webhooks are not trusted by their body: the server asks the provider's own API about the payment.
 // The server decides the price (lib/plans.mjs). The amount the provider reports must equal the order, or nothing is marked paid.
 import crypto from 'node:crypto';
 import {verifyStripe, verifyStandard, verifyLemon, verifyMock, verifyPaddle} from '../webhooks.mjs';
@@ -187,6 +187,65 @@ export const PROVIDERS = {
       const p = await call(f, `https://api.tosspayments.com/v1/payments/${encodeURIComponent(order.paymentRef)}/cancel`, {method: 'POST', headers: {Authorization: 'Basic ' + Buffer.from(`${sk}:`).toString('base64'), 'Content-Type': 'application/json', 'Idempotency-Key': key}, body: JSON.stringify(body)}, 'Toss cancel');
       const last = (p.cancels || []).slice(-1)[0] || {};
       return {status: refundState(p.status, ['CANCELED', 'PARTIAL_CANCELED'], [], 'Toss'), ref: last.transactionKey || p.paymentKey, amount: last.cancelAmount ?? amountMinor};
+    },
+  },
+
+  // PortOne V2: many Korean payment companies (PG) through one integration. The buyer pays in PortOne's window on our
+  // /pay/portone page; the server then asks PortOne's API about the payment (status PAID, amount, store) and trusts only that.
+  // Test or live is the channel's own setting, not the key's shape: PORTONE_TEST=1 is your word that PORTONE_CHANNEL_KEY is a
+  // channel whose 환경 is 테스트, and a payment PortOne reports from a LIVE channel is refused anyway.
+  portone: {
+    short: '포트원', label: 'PortOne V2 (test channel)', currencies: ['KRW'], needs: ['PORTONE_STORE_ID', 'PORTONE_CHANNEL_KEY', 'PORTONE_API_SECRET', 'PORTONE_TEST'],
+    base: () => 'https://api.portone.io',
+    testOnly(env) { if (String(env.PORTONE_TEST || '') !== '1') throw new Error('PortOne: PORTONE_TEST=1 only after you checked that PORTONE_CHANNEL_KEY is a test channel (콘솔 결제 연동, 채널 관리, 환경 테스트)'); },
+    head: (env) => ({Authorization: `PortOne ${env.PORTONE_API_SECRET}`, 'Content-Type': 'application/json'}),
+    async lookup(paymentId, env, f) { return call(f, `${this.base()}/payments/${encodeURIComponent(paymentId)}`, {headers: this.head(env)}, 'PortOne lookup'); },
+    // what PortOne says about a payment, in the shape the server checks (amount and currency against the order)
+    state(p, env) {
+      const cur = String(p.currency || '').replace(/^CURRENCY_/, '').toUpperCase();
+      const sameStore = !p.storeId || !env.PORTONE_STORE_ID || p.storeId === env.PORTONE_STORE_ID;
+      return {status: p.status === 'PAID' && sameStore ? 'paid' : 'pending', amount: p.amount?.total, currency: cur, ref: p.id, paymentRef: p.id, orderId: p.id, livemode: p.channel?.type === 'LIVE'};
+    },
+    async createCheckout(order, {env, baseUrl}) {
+      this.testOnly(env);
+      if (order.currency !== 'KRW') throw new Error('PortOne in this starter: KRW only');
+      return {url: `${baseUrl}/pay/portone/${order.id}`, ref: order.id}; // our order id is PortOne's paymentId
+    },
+    // the buyer is back (or PortOne redirected on mobile with paymentId, code, message): ask PortOne, never the query
+    async handleReturn(query, order, {env, fetch: f = fetch}) {
+      this.testOnly(env);
+      if (query.code) return {status: 'pending', reason: 'PortOne reported an error'};
+      if (query.paymentId && query.paymentId !== order.id) return {status: 'pending', reason: 'PortOne paymentId does not match'};
+      const p = await this.lookup(order.id, env, f);
+      if (p.id && p.id !== order.id) return {status: 'pending', reason: 'PortOne payment belongs to another order'};
+      return this.state(p, env);
+    },
+    // Transaction.Paid (webhook version 2024-04-25): the Standard Webhooks signature first, then the payment is looked up.
+    // PortOne's secret is base64 with or without the whsec_ prefix, so it is read as base64 either way.
+    async parseWebhook(raw, headers, {env, fetch: f = fetch}) {
+      if (!env.PORTONE_WEBHOOK_SECRET) return {ok: false, reason: 'set PORTONE_WEBHOOK_SECRET to accept PortOne webhooks'};
+      const secret = String(env.PORTONE_WEBHOOK_SECRET).startsWith('whsec_') ? env.PORTONE_WEBHOOK_SECRET : 'whsec_' + env.PORTONE_WEBHOOK_SECRET;
+      if (!verifyStandard(raw, headers, secret)) return {ok: false};
+      let e; try { e = JSON.parse(raw); } catch { return {ok: false}; }
+      const eventId = 'portone_' + (headers['webhook-id'] || crypto.createHash('sha256').update(raw).digest('hex').slice(0, 24));
+      if (e.type !== 'Transaction.Paid') return {ok: true, eventId, ignore: true};
+      const id = e.data && e.data.paymentId;
+      if (!id || !/^[\w.-]{1,200}$/.test(id)) return {ok: false};
+      if (String(env.PORTONE_TEST || '') !== '1') return {ok: false, reason: 'PORTONE_TEST is not 1'};
+      const p = await this.lookup(id, env, f);
+      return {ok: true, eventId, ...this.state(p, env)};
+    },
+    // POST /payments/{paymentId}/cancel. PortOne has no idempotency header; currentCancellableAmount (what is left by our own
+    // records) makes a repeated request fail instead of refunding twice. No amount = the rest of the payment.
+    async refund(order, {amountMinor, full, reason}, {env, fetch: f = fetch}) {
+      this.testOnly(env);
+      const id = order.paymentRef || order.providerRef || order.id;
+      const paid = order.amountMinor ?? minor(order.amount, order.currency);
+      const left = paid - (order.refunds || []).filter((r) => ['refunded', 'pending'].includes(r.status)).reduce((a, r) => a + (r.amountMinor || 0), 0);
+      const body = {reason: String(reason || '고객 요청').slice(0, 200), currentCancellableAmount: left, ...(full ? {} : {amount: amountMinor})};
+      const r = await call(f, `${this.base()}/payments/${encodeURIComponent(id)}/cancel`, {method: 'POST', headers: this.head(env), body: JSON.stringify(body)}, 'PortOne cancel');
+      const c = r.cancellation || {};
+      return {status: refundState(c.status, ['SUCCEEDED'], ['REQUESTED'], 'PortOne'), ref: c.id || null, amount: major(c.totalAmount ?? amountMinor, order.currency)};
     },
   },
 
