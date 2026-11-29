@@ -1,5 +1,5 @@
 {
-  "_about": "What each registrar page should read as. model-*.html are written by hand; recorded-*.html (real pages saved from a browser) can be added with their own lines here.",
+  "_about": "What each registrar page should read as. model-*.html are written by hand; recorded-*.html (real pages saved from a browser) can be added with their own lines here. recorded-*.html were saved on 2026-11-29 from ELDO (headless test profile, Office 2): Gabia showed its results; Porkbun and Namecheap showed a bot check instead (blocked).",
   "cases": [
     {"page": "model-porkbun.html", "url": "https://porkbun.com/checkout/search?q=caidev-demo.com", "domain": "caidev-demo.com", "found": true, "available": true, "priceText": "$11.81"},
     {"page": "model-porkbun.html", "url": "https://porkbun.com/checkout/search?q=caidev-demo.net", "domain": "caidev-demo.net", "found": true, "available": false, "priceText": null},
@@ -12,6 +12,11 @@
     {"page": "model-gabia.html", "url": "https://domain.gabia.com/", "domain": "caidev-demo.kr", "found": true, "available": false, "priceText": null},
     {"page": "model-gabia.html", "url": "https://domain.gabia.com/", "domain": "caidev-demo.com", "found": true, "available": true, "priceText": "19,800원"},
     {"page": "model-cloudflare-register.html", "url": "https://dash.cloudflare.com/?to=/:account/registrar/register", "domain": "caidev-demo.com", "found": true, "available": true, "priceText": "$10.46"},
-    {"page": "model-cloudflare-signin.html", "url": "https://dash.cloudflare.com/login", "domain": "caidev-demo.com", "found": false, "available": null, "priceText": null, "signIn": true}
+    {"page": "model-cloudflare-signin.html", "url": "https://dash.cloudflare.com/login", "domain": "caidev-demo.com", "found": false, "available": null, "priceText": null, "signIn": true},
+    {"page": "recorded-gabia.html", "url": "https://domain.gabia.com/regist/regist_step1.php", "domain": "caidev-test-9f5920.co.kr", "found": true, "available": null, "priceText": "17,600원", "prices": ["17,600원", "24,200원"]},
+    {"page": "recorded-gabia.html", "url": "https://domain.gabia.com/regist/regist_step1.php", "domain": "caidev-test-9f5920.com", "found": true, "available": null, "priceText": "20,900원", "prices": ["20,900원", "27,500원"]},
+    {"page": "recorded-gabia.html", "url": "https://domain.gabia.com/regist/regist_step1.php", "domain": "caidev-test-9f5920.shop", "found": true, "available": null, "priceText": "2,200원", "blocked": false, "signIn": false},
+    {"page": "recorded-porkbun.html", "url": "https://porkbun.com/checkout/search?q=caidev-test-9f5920.com", "domain": "caidev-test-9f5920.com", "found": false, "available": null, "priceText": null, "blocked": true, "signIn": false},
+    {"page": "recorded-namecheap.html", "url": "https://www.namecheap.com/domains/registration/results/?domain=caidev-test-9f5920.com", "domain": "caidev-test-9f5920.com", "found": false, "available": null, "priceText": null, "blocked": true, "signIn": false}
   ]
 }

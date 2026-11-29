@@ -223,6 +223,7 @@ test('readers: each registrar page reads as expected (tests/fixtures/domain/page
     if (c.prices) assert.deepEqual(o.prices, c.prices, what);
     if (c.premium !== undefined) assert.equal(o.premium, c.premium, what);
     if (c.signIn !== undefined) assert.equal(D.READERS.signin(document, c.url).signIn, c.signIn, what);
+    if (c.blocked !== undefined) assert.equal(D.READERS.blocked(document).blocked, c.blocked, what);
   }
   // the readers travel as text (page.evaluate): they must not use anything from outside
   const R = new Function('return ' + D.readersSource())();
