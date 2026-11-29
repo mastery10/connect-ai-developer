@@ -1,7 +1,7 @@
 {
   "name": "connect-ai-developer",
-  "version": "0.3.0",
-  "description": "The AI developer automation agent of CONNECT AI LAB: you pick payments (Toss Payments, Polar, Paddle, PayPal, Stripe), storage (22 record stores, 8 file stores) and a host (13) from cards with sourced facts; it connects them, puts the code on GitHub (private or public, through the GitHub CLI or your own browser: ELDO or Ego Lite), deploys, and checks on it weekly. Pushes and deploys run only when you approve.",
+  "version": "0.4.0",
+  "description": "The Developer AI Agent of CONNECT AI LAB: from one sentence, revenue research with sources, a service with sign-up, Kakao / Naver / Google login, payments in test mode (Toss Payments, PortOne, Polar, Paddle, PayPal, Stripe), refunds and legal page frames; you pick the backend (Firebase, Cloud Run, Supabase, Neon, Turso, D1, local) and storage (22 record stores, 8 file stores) from cards with sourced facts. It connects them through official CLIs and APIs, or console recipes in your own signed-in browser (ELDO or Ego Lite) that put test keys straight into .env; puts the code on GitHub, deploys, finds a domain and sets DNS, and checks on it weekly. Everything that changes something outside your computer runs only when you approve; sign-ins, codes, terms and payments stay yours.",
   "type": "module",
   "bin": {
     "connect-ai-developer": "bin/cli.mjs"
@@ -52,7 +52,26 @@
     "vercel",
     "dependabot",
     "connect-ai-lab",
-    "automation-agent"
+    "automation-agent",
+    "portone",
+    "kakao-login",
+    "naver-login",
+    "google-login",
+    "oauth",
+    "refunds",
+    "legal-pages",
+    "firebase",
+    "google-cloud",
+    "neon",
+    "turso",
+    "cloudflare-d1",
+    "domains",
+    "dns",
+    "rdap",
+    "resend",
+    "revenue-research",
+    "eldo",
+    "adopt"
   ],
   "author": "AI Mentor Jay",
   "license": "SEE LICENSE IN LICENSE",
