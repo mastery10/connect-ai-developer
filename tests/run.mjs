@@ -302,3 +302,5 @@ import './v03.mjs';
 import './v04_service.mjs';
 import './v04_domain.mjs';
 import './v04_research.mjs';
+import './v04_backends.mjs';
+import './v04_payapi.mjs';
