@@ -1,0 +1,122 @@
+{
+ "rdapConformance": [
+  "rdap_level_0",
+  "redacted",
+  "jscontact"
+ ],
+ "objectClassName": "domain",
+ "lang": "en",
+ "links": [
+  {
+   "value": "https://rdap.kisa.or.kr/domain/naver.co.kr",
+   "rel": "self",
+   "href": "https://rdap.kisa.or.kr/domain/naver.co.kr",
+   "type": "application/rdap+json"
+  }
+ ],
+ "remarks": [
+  {
+   "title": "IP Information Display Policy",
+   "description": [
+    "If the name server name is not .kr, the IP information is not visible."
+   ]
+  }
+ ],
+ "events": [
+  {
+   "eventAction": "registration",
+   "eventDate": "1998-05-25T15:00:00Z"
+  },
+  {
+   "eventAction": "last changed",
+   "eventDate": "2018-02-28T02:27:14Z"
+  },
+  {
+   "eventAction": "expiration",
+   "eventDate": "2027-10-14T15:00:00Z"
+  },
+  {
+   "eventAction": "last update of RDAP database",
+   "eventDate": "2026-11-29T04:09:58Z"
+  }
+ ],
+ "status": [
+  "active"
+ ],
+ "port43": "whois.kisa.or.kr",
+ "publicIds": [
+  {
+   "type": "KRNIC Registrar ID",
+   "identifier": "gabia"
+  }
+ ],
+ "redacted": [
+  {
+   "name": {
+    "description": "Registry Domain ID"
+   },
+   "prePath": "$.handle",
+   "pathLang": "jsonpath",
+   "method": "removal",
+   "reason": {
+    "description": "Server policy"
+   }
+  }
+ ],
+ "ldhName": "naver.co.kr",
+ "unicodeName": "naver.co.kr",
+ "nameservers": [
+  {
+   "objectClassName": "nameserver",
+   "ldhName": "ns1.naver.com",
+   "unicodeName": "ns1.naver.com"
+  },
+  {
+   "objectClassName": "nameserver",
+   "ldhName": "ns2.naver.com",
+   "unicodeName": "ns2.naver.com"
+  }
+ ],
+ "entities": [
+  {
+   "objectClassName": "entity",
+   "roles": [
+    "registrar"
+   ],
+   "jscontact_card": {
+    "@type": "Card",
+    "version": "2.0",
+    "language": "en",
+    "kind": "org",
+    "name": {
+     "full": "Gabia, Inc."
+    },
+    "organizations": {
+     "org": {
+      "name": "Gabia, Inc."
+     }
+    },
+    "localizations": {
+     "ko": {
+      "name": {
+       "full": "(주)가비아"
+      },
+      "organizations": {
+       "org": {
+        "name": "(주)가비아"
+       }
+      }
+     }
+    },
+    "links": {
+     "url": {
+      "uri": "http://www.gabia.co.kr"
+     }
+    }
+   }
+  }
+ ],
+ "secureDNS": {
+  "delegationSigned": false
+ }
+}

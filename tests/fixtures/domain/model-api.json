@@ -1,0 +1,43 @@
+{
+  "_about": "MODEL answers written from the providers' API docs (not recorded from an account; no account was used). Keys never appear here.",
+  "cloudflare": {
+    "_docs": "https://developers.cloudflare.com/api/resources/zones/methods/list/ and https://developers.cloudflare.com/api/resources/dns/subresources/records/methods/create/",
+    "zones": {"success": true, "errors": [], "messages": [], "result": [{"id": "023e105f4ecef8ad9ca31a8372d0c353", "name": "caidev-demo.com", "status": "active"}], "result_info": {"page": 1, "per_page": 20, "count": 1, "total_count": 1}},
+    "zonesNone": {"success": true, "errors": [], "messages": [], "result": [], "result_info": {"page": 1, "per_page": 20, "count": 0, "total_count": 0}},
+    "listEmpty": {"success": true, "errors": [], "messages": [], "result": []},
+    "listSame": {"success": true, "errors": [], "messages": [], "result": [{"id": "372e67954025e0ba6aaa6d586b9e0b59", "type": "CNAME", "name": "www.caidev-demo.com", "content": "caidev.github.io", "proxied": false, "ttl": 300}]},
+    "created": {"success": true, "errors": [], "messages": [], "result": {"id": "372e67954025e0ba6aaa6d586b9e0b59", "type": "A", "name": "caidev-demo.com", "content": "185.199.108.153", "proxied": false, "ttl": 300}},
+    "identical": {"success": false, "errors": [{"code": 81058, "message": "An identical record already exists."}], "messages": [], "result": null},
+    "badToken": {"success": false, "errors": [{"code": 10000, "message": "Authentication error"}], "messages": [], "result": null}
+  },
+  "porkbun": {
+    "_docs": "https://porkbun.com/api/json/v3/spec (OpenAPI 3.0, version 3.114, read 2026-11-29)",
+    "retrieveNone": {"status": "SUCCESS", "records": []},
+    "created": {"status": "SUCCESS", "id": 106926659},
+    "duplicate": {"status": "ERROR", "code": "DUPLICATE_RECORD", "message": "A record with the same name, type and content already exists.", "existingId": "106926652"},
+    "apiOff": {"status": "ERROR", "code": "API_ACCESS_DISABLED", "message": "API access is not enabled for this domain.", "next_action": {"type": "enable_setting", "hint": "Turn on API ACCESS for this domain in Domain Management.", "url": "https://porkbun.com/account/api"}}
+  },
+  "resend": {
+    "_docs": "https://resend.com/docs/api-reference/domains/get-domain (example answer; the DKIM value is shortened and is not a real key)",
+    "list": {"object": "list", "has_more": false, "data": [{"id": "d91cd9bd-1176-453e-8fc1-35364d380206", "name": "caidev-demo.com", "status": "not_started", "created_at": "2026-04-26 20:21:26.347412+00", "region": "us-east-1"}]},
+    "listEmpty": {"object": "list", "has_more": false, "data": []},
+    "domain": {
+      "object": "domain", "id": "d91cd9bd-1176-453e-8fc1-35364d380206", "name": "caidev-demo.com", "status": "not_started", "region": "us-east-1",
+      "records": [
+        {"record": "SPF", "name": "send", "type": "MX", "ttl": "Auto", "status": "not_started", "value": "feedback-smtp.us-east-1.amazonses.com", "priority": 10},
+        {"record": "SPF", "name": "send", "value": "\"v=spf1 include:amazonses.com ~all\"", "type": "TXT", "ttl": "Auto", "status": "not_started"},
+        {"record": "DKIM", "name": "resend._domainkey", "value": "p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDMODELKEYONLY0123456789abcdefIDAQAB", "type": "TXT", "status": "not_started", "ttl": "Auto"},
+        {"record": "Tracking", "name": "links.caidev-demo.com", "type": "CNAME", "value": "links1.resend-dns.com", "ttl": "Auto", "status": "not_started"}
+      ]
+    },
+    "verify": {"object": "domain", "id": "d91cd9bd-1176-453e-8fc1-35364d380206"}
+  },
+  "doh": {
+    "_docs": "https://developers.google.com/speed/public-dns/docs/doh/json and https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-https/make-api-requests/dns-json/",
+    "googleTxt": {"Status": 0, "Question": [{"name": "send.caidev-demo.com.", "type": 16}], "Answer": [{"name": "send.caidev-demo.com.", "type": 16, "TTL": 300, "data": "v=spf1 include:amazonses.com ~all"}]},
+    "cloudflareTxt": {"Status": 0, "Question": [{"name": "send.caidev-demo.com", "type": 16}], "Answer": [{"name": "send.caidev-demo.com", "type": 16, "TTL": 300, "data": "\"v=spf1 include:amazonses.com ~all\""}]},
+    "googleMx": {"Status": 0, "Question": [{"name": "send.caidev-demo.com.", "type": 15}], "Answer": [{"name": "send.caidev-demo.com.", "type": 15, "TTL": 300, "data": "10 feedback-smtp.us-east-1.amazonses.com."}]},
+    "nxdomain": {"Status": 3, "Question": [{"name": "www.caidev-demo.com.", "type": 5}], "Authority": [{"name": "caidev-demo.com.", "type": 6, "TTL": 1800, "data": "ns.example. hostmaster.example. 1 7200 900 1209600 86400"}]},
+    "noAnswer": {"Status": 0, "Question": [{"name": "caidev-demo.com.", "type": 1}]}
+  }
+}

@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- MODEL page (written by hand, not recorded): the site's own search box (input name new_domain) and a result list in KRW, VAT included. -->
+<html lang="ko"><head><title>가비아 도메인 검색 (model)</title></head>
+<body>
+<form id="regist_index" action="/regist/regist_step1.php" method="post">
+  <input type="text" id="input_regist_index" name="new_domain" placeholder="원하는 도메인을 입력하세요">
+  <button type="submit">검색</button>
+</form>
+<p>(부가세 포함)</p>
+<ul class="domain-list">
+  <li><span class="domain">caidev-demo</span><span class="tld">.co.kr</span> <span class="price">16,500원</span> <span class="state">등록 가능</span></li>
+  <li><span class="domain">caidev-demo</span><span class="tld">.kr</span> <span class="state">이미 등록된 도메인입니다</span></li>
+  <li><span class="domain">caidev-demo</span><span class="tld">.com</span> <span class="price">19,800원</span> <span class="state">등록 가능</span></li>
+</ul>
+<div class="cart">도메인 장바구니 0 개 <button>신청하기</button></div>
+</body></html>

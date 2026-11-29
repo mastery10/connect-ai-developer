@@ -1,0 +1,108 @@
+{
+ "rdapConformance": [
+  "rdap_level_0",
+  "icann_rdap_response_profile_1",
+  "icann_rdap_technical_implementation_guide_1",
+  "redacted"
+ ],
+ "ldhName": "nic.io",
+ "unicodeName": "nic.io",
+ "nameservers": [
+  {
+   "objectClassName": "nameserver",
+   "ldhName": "b0.nic.io"
+  },
+  {
+   "objectClassName": "nameserver",
+   "ldhName": "a2.nic.io"
+  }
+ ],
+ "secureDNS": {
+  "delegationSigned": false,
+  "maxSigLife": 1
+ },
+ "objectClassName": "domain",
+ "status": [
+  "server delete prohibited",
+  "server transfer prohibited",
+  "server update prohibited"
+ ],
+ "events": [
+  {
+   "eventAction": "expiration",
+   "eventDate": "2027-05-01T00:00:02Z"
+  },
+  {
+   "eventAction": "registration",
+   "eventDate": "2003-09-15T11:13:53Z"
+  },
+  {
+   "eventAction": "last changed",
+   "eventDate": "2026-08-11T21:49:58.816Z"
+  },
+  {
+   "eventAction": "last update of RDAP database",
+   "eventDate": "2026-11-29T04:09:58.817Z"
+  }
+ ],
+ "entities": [
+  {
+   "vcardArray": [
+    "vcard",
+    [
+     [
+      "version",
+      {},
+      "text",
+      "4.0"
+     ],
+     [
+      "fn",
+      {},
+      "text",
+      "Registry Operator acts as Registrar (9999)"
+     ]
+    ]
+   ],
+   "roles": [
+    "registrar"
+   ],
+   "publicIds": [
+    {
+     "type": "IANA Registrar ID",
+     "identifier": "9999"
+    }
+   ],
+   "objectClassName": "entity",
+   "handle": "9999",
+   "links": [
+    {
+     "value": "https://rdap.identitydigital.services/rdap/entity/9999",
+     "rel": "self",
+     "href": "https://rdap.identitydigital.services/rdap/entity/9999",
+     "type": "application/rdap+json"
+    },
+    {
+     "value": "https://rdap.identitydigital.services/rdap/",
+     "rel": "about",
+     "href": "https://rdap.identitydigital.services/rdap",
+     "type": "application/rdap+json"
+    }
+   ]
+  }
+ ],
+ "links": [
+  {
+   "value": "https://rdap.identitydigital.services/rdap/domain/nic.io",
+   "rel": "related",
+   "href": "https://rdap.identitydigital.services/rdap/domain/nic.io",
+   "type": "application/rdap+json"
+  },
+  {
+   "value": "https://rdap.identitydigital.services/rdap/domain/nic.io",
+   "rel": "self",
+   "href": "https://rdap.identitydigital.services/rdap/domain/nic.io",
+   "type": "application/rdap+json"
+  }
+ ]
+}
