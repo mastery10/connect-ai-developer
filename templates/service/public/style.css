@@ -33,3 +33,16 @@ table{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}td,th{b
 .card form+form .btn{background:transparent;border:1px solid rgba(214,137,42,.6);color:var(--fg)}.card form+form .btn:hover{background:rgba(214,137,42,.12)}
 .upload{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0 4px}.upload input[type=file]{flex:1;min-width:220px;margin:0}
 td form{margin:0}
+/* social login: plain links. Before launch, swap in each provider's official button design (see README). */
+.social{margin-top:18px;border-top:1px solid var(--line);padding-top:8px}.social .btn{display:block;width:100%;text-align:center;margin:8px 0}
+.btn.social{font-weight:600}.btn.social.kakao{background:#fee500;color:#191919}.btn.social.naver{background:#03c75a;color:#fff}.btn.social.google{background:#fff;color:#1f1f1f;border:1px solid #dadce0}
+.btn.small{padding:6px 14px;margin:0;font-size:14px}
+form.inline{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0}form.inline input{display:inline-block;width:auto;min-width:90px;margin:0;padding:6px 10px;font-size:14px}
+ul.logins{list-style:none;padding:0;margin:8px 0}ul.logins li{padding:6px 0;color:var(--mut)}
+.st-refunded,.st-partially_refunded{color:var(--ok)}.st-requested,.st-manual{color:var(--acc2)}
+table.admin{font-size:14px}table.admin td{vertical-align:top}
+/* legal pages and the business footer; a blank stays marked until it is filled */
+article.legal{max-width:760px;margin:0 auto}article.legal h1{font-size:clamp(28px,4vw,38px)}article.legal h2{margin-top:28px}
+blockquote.note{margin:0 0 18px;border-left:2px solid var(--acc);padding:6px 14px;background:var(--panel);border-radius:0 10px 10px 0}
+mark.blank{background:rgba(214,137,42,.18);color:var(--acc2);border-radius:4px;padding:0 4px}
+footer p{margin:4px 0}footer .biz span{white-space:normal}footer .legal-links a{color:var(--fg)}
