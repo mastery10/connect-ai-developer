@@ -1,0 +1,1 @@
+{"id": "7a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9", "url": "{{URL}}", "name": null, "secret": "{{SECRET}}", "events": ["order.paid"], "format": "raw", "api_version": "2026-10", "organization_id": "0b1c2d3e-4f50-6172-8394-a5b6c7d8e9f0", "enabled": true, "created_at": "2026-11-29T00:00:00Z", "modified_at": null}

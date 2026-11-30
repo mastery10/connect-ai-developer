@@ -1,0 +1,1 @@
+{"items": [{"id": "1c2d3e4f-5061-7283-94a5-b6c7d8e9f001", "name": "{{NAME}}", "description": null, "recurring_interval": null, "is_recurring": false, "is_archived": false, "prices": [{"id": "price-1", "amount_type": "fixed", "is_archived": false, "price_currency": "usd", "price_amount": {{AMOUNT}}}]}], "pagination": {"total_count": 1, "max_page": 1}}

@@ -21,6 +21,10 @@ const dp = await import('../lib/deploy.mjs');
 const care = await import('../lib/care.mjs');
 const {openStore} = await import('../templates/service/lib/store.mjs');
 const {s3Files, azureFiles} = await import('../templates/service/lib/files.mjs');
+// optional libraries are dev dependencies: without `npm install` in the kit these tests skip with a reason instead of failing
+const missing = async (...names) => { for (const n of names) { try { await import(n); } catch { return `${n} is a dev dependency (npm install in the kit)`; } } return false; };
+const NO_PG = await missing('db0', '@electric-sql/pglite');
+const NO_S3 = await missing('flydrive', '@aws-sdk/client-s3', 'unstorage');
 
 // git that never reads the person's own config, and a fake gh / gcloud on PATH
 const GITCFG = path.join(tmp('gitcfg'), 'config'); fs.writeFileSync(GITCFG, '[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n');
@@ -86,7 +90,7 @@ test('setup: picks become .env lines, exact package versions, a migration with R
   const r2 = applySetup(d, {pay: [], storage: 'local'}); assert.equal(r2.made, false); assert.match(fs.readFileSync(path.join(d, '.env'), 'utf8'), /^DB=sqlite$/m);
 });
 
-test('real Postgres on this computer (PGlite): tables, Row Level Security on, upsert, find, list', async () => {
+test('real Postgres on this computer (PGlite): tables, Row Level Security on, upsert, find, list', {skip: NO_PG}, async () => {
   const d = tmp('pg');
   const st = await openStore('sql', {dir: d, env: {DATABASE_URL: 'pglite:./data/pg'}});
   try {
@@ -121,7 +125,7 @@ test('the service runs on Postgres (PGlite) and on unstorage, unchanged', async 
   await assert.rejects(startServer({dir: path.join(KIT, 'templates', 'service'), dataDir: tmp('svc'), env: {...base, STRICT_KEYS: '1'}, port: 0, log: () => {}}), /DATABASE_URL/);
 });
 
-test('S3-compatible files through FlyDrive (fake S3 client), a signed link made offline, Azure Blob through unstorage (memory)', async () => {
+test('S3-compatible files through FlyDrive (fake S3 client), a signed link made offline, Azure Blob through unstorage (memory)', {skip: NO_S3}, async () => {
   const objs = new Map();
   const client = {async send(cmd) {
     const n = cmd.constructor.name, {Key, Body, ContentType} = cmd.input;

@@ -1,0 +1,1 @@
+{"id": "0EH40505U7160970P", "url": "{{URL}}", "event_types": [{"name": "PAYMENT.CAPTURE.COMPLETED", "description": "A payment capture completes.", "status": "ENABLED"}], "links": [{"href": "https://api-m.sandbox.paypal.com/v1/notifications/webhooks/0EH40505U7160970P", "rel": "self", "method": "GET"}]}

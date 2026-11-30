@@ -299,3 +299,10 @@ test('plan card: every row the same width, account hidden, Korean counted as two
 });
 import './v02.mjs';
 import './v03.mjs';
+import './v04_service.mjs';
+import './v04_domain.mjs';
+import './v04_research.mjs';
+import './v04_backends.mjs';
+import './v04_payapi.mjs';
+import './v04_recipes.mjs';
+import './v04_care.mjs';

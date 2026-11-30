@@ -1,0 +1,171 @@
+{
+ "_about": "Each console page opened signed out on a test profile (ELDO, headless, Office 2), 2026-11-29: where it ended up and what it showed. finalUrl without query or hash.",
+ "checked": "2026-11-29",
+ "walls": [
+  {
+   "id": "toss-keys",
+   "start": "https://developers.tosspayments.com/my/api-keys",
+   "finalUrl": "https://app.tosspayments.com/signin",
+   "title": "토스페이먼츠 전자결제",
+   "password": false,
+   "form": false,
+   "blocked": false,
+   "empty": true,
+   "file": "recorded-toss-keys-signin.html"
+  },
+  {
+   "id": "toss-webhooks",
+   "start": "https://developers.tosspayments.com/my/webhooks",
+   "finalUrl": "https://app.tosspayments.com/signin",
+   "title": "토스페이먼츠 전자결제",
+   "password": false,
+   "form": false,
+   "blocked": false,
+   "empty": true,
+   "file": "recorded-toss-webhooks-signin.html"
+  },
+  {
+   "id": "kakao",
+   "start": "https://developers.kakao.com/console/app",
+   "finalUrl": "https://accounts.kakao.com/login/",
+   "title": "카카오계정",
+   "password": true,
+   "form": true,
+   "blocked": false,
+   "empty": false,
+   "file": "recorded-kakao-signin.html"
+  },
+  {
+   "id": "naver",
+   "start": "https://developers.naver.com/apps/#/myapps",
+   "finalUrl": "https://nid.naver.com/nidlogin.login",
+   "title": "NAVER 로그인",
+   "password": true,
+   "form": true,
+   "blocked": false,
+   "empty": false,
+   "file": "recorded-naver-signin.html"
+  },
+  {
+   "id": "google",
+   "start": "https://console.cloud.google.com/apis/credentials",
+   "finalUrl": "https://accounts.google.com/v3/signin/identifier",
+   "title": "Google 클라우드 플랫폼",
+   "password": true,
+   "form": true,
+   "blocked": false,
+   "empty": false,
+   "file": "recorded-google-signin.html"
+  },
+  {
+   "id": "paypal",
+   "start": "https://developer.paypal.com/dashboard/applications/sandbox",
+   "finalUrl": "https://www.paypal.com/signin",
+   "title": "paypal.com",
+   "password": false,
+   "form": true,
+   "blocked": true,
+   "empty": false,
+   "file": "recorded-paypal-signin.html"
+  },
+  {
+   "id": "polar",
+   "start": "https://sandbox.polar.sh/dashboard",
+   "finalUrl": "https://sandbox.polar.sh/auth",
+   "title": "Log in to Polar | Polar",
+   "password": false,
+   "form": true,
+   "blocked": false,
+   "empty": false,
+   "file": "recorded-polar-signin.html"
+  },
+  {
+   "id": "paddle",
+   "start": "https://sandbox-vendors.paddle.com/",
+   "finalUrl": "https://sandbox-login.paddle.com/login",
+   "title": "Paddle Login | Sign into your Paddle Account",
+   "password": true,
+   "form": true,
+   "blocked": false,
+   "empty": false,
+   "file": "recorded-paddle-signin.html"
+  },
+  {
+   "id": "stripe",
+   "start": "https://dashboard.stripe.com/test/apikeys",
+   "finalUrl": "https://dashboard.stripe.com/login",
+   "title": "Stripe Login | Sign in to the Stripe Dashboard",
+   "password": true,
+   "form": true,
+   "blocked": false,
+   "empty": false,
+   "file": "recorded-stripe-signin.html"
+  },
+  {
+   "id": "cloudflare",
+   "start": "https://dash.cloudflare.com/",
+   "finalUrl": "https://dash.cloudflare.com/",
+   "title": "잠시만 기다리십시오…",
+   "password": false,
+   "form": false,
+   "blocked": true,
+   "empty": false,
+   "file": "recorded-cloudflare-signin.html"
+  },
+  {
+   "id": "portone",
+   "start": "https://admin.portone.io/",
+   "finalUrl": "https://admin.portone.io/auth/signin",
+   "title": "포트원 관리자콘솔 로그인",
+   "password": true,
+   "form": true,
+   "blocked": false,
+   "empty": false,
+   "file": "recorded-portone-signin.html"
+  },
+  {
+   "id": "firebase",
+   "start": "https://console.firebase.google.com/",
+   "finalUrl": "https://accounts.google.com/v3/signin/identifier",
+   "title": "로그인 - Google 계정",
+   "password": true,
+   "form": true,
+   "blocked": false,
+   "empty": false,
+   "file": "recorded-firebase-signin.html"
+  },
+  {
+   "id": "supabase",
+   "start": "https://supabase.com/dashboard/projects",
+   "finalUrl": "https://supabase.com/dashboard/sign-in",
+   "title": "Organizations | Supabase",
+   "password": false,
+   "form": false,
+   "blocked": false,
+   "empty": false,
+   "file": "recorded-supabase-signin.html"
+  },
+  {
+   "id": "neon",
+   "start": "https://console.neon.tech/",
+   "finalUrl": "https://console.neon.tech/realms/prod-realm/protocol/openid-connect/auth",
+   "title": "Log In",
+   "password": true,
+   "form": true,
+   "blocked": false,
+   "empty": false,
+   "file": "recorded-neon-signin.html"
+  },
+  {
+   "id": "turso",
+   "start": "https://app.turso.tech/",
+   "finalUrl": "https://app.turso.tech/login",
+   "title": "Turso App",
+   "password": true,
+   "form": true,
+   "blocked": false,
+   "empty": false,
+   "file": "recorded-turso-signin.html"
+  }
+ ]
+}

@@ -1,0 +1,1 @@
+{"data": {"id": "{{ID}}", "product_id": "{{PRODUCT}}", "description": "price", "unit_price": {"amount": "{{AMOUNT}}", "currency_code": "USD"}, "billing_cycle": null, "status": "active"}, "meta": {"request_id": "req_5"}}

@@ -1,0 +1,57 @@
+{
+ "_recorded": "POST https://api.porkbun.com/api/json/v3/pricing/get read 2026-11-29; cut to the TLDs the tests use",
+ "status": "SUCCESS",
+ "pricing": {
+  "com": {
+   "registration": "11.81",
+   "renewal": "11.81",
+   "transfer": "11.81",
+   "coupons": {
+    "registration": {
+     "code": "AWESOMENESS",
+     "max_per_user": 1,
+     "first_year_only": "yes",
+     "type": "amount",
+     "amount": 1
+    },
+    "transfer": {
+     "code": "EXODUS",
+     "max_per_user": 100,
+     "first_year_only": "no",
+     "type": "amount",
+     "amount": 1
+    }
+   }
+  },
+  "net": {
+   "registration": "12.52",
+   "renewal": "12.52",
+   "transfer": "12.52"
+  },
+  "io": {
+   "registration": "20.91",
+   "renewal": "51.80",
+   "transfer": "51.80"
+  },
+  "ai": {
+   "registration": "82.70",
+   "renewal": "82.70",
+   "transfer": "165.09"
+  },
+  "dev": {
+   "registration": "8.75",
+   "renewal": "12.87",
+   "transfer": "12.87"
+  },
+  "app": {
+   "registration": "8.75",
+   "renewal": "14.93",
+   "transfer": "14.93"
+  },
+  "org": {
+   "registration": "7.98",
+   "renewal": "11.84",
+   "transfer": "11.84"
+  }
+ }
+}

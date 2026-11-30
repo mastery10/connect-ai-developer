@@ -1,0 +1,61 @@
+{
+ "rdapConformance": [
+  "rdap_level_0"
+ ],
+ "notices": [
+  {
+   "title": "KRNIC Domain Policy",
+   "description": [
+    "Domain Name Management Rules by law"
+   ],
+   "links": [
+    {
+     "value": "https://krnic.kisa.or.kr/jsp/eng/policy/domainNewRules.jsp",
+     "rel": "terms-of-service",
+     "href": "https://krnic.kisa.or.kr/jsp/eng/policy/domainNewRules.jsp",
+     "type": "text/html"
+    }
+   ]
+  },
+  {
+   "title": "Status Codes",
+   "description": [
+    "For more infomation on domain status codes, please visit https://icann.org/epp"
+   ],
+   "links": [
+    {
+     "value": "https://icann.org/epp",
+     "rel": "glossary",
+     "href": "https://icann.org/epp",
+     "type": "text/html"
+    }
+   ]
+  },
+  {
+   "title": "jCard deprecation",
+   "description": [
+    "jCard has been deprecated"
+   ]
+  },
+  {
+   "title": "Registration agent fee and service guide",
+   "description": [
+    "If you would like to use the domain name, please check the following link and apply through the registration agent you selected"
+   ],
+   "links": [
+    {
+     "value": "https://krnic.kisa.or.kr/jsp/popup/agencyFeePop.jsp",
+     "rel": "related",
+     "href": "https://krnic.kisa.or.kr/jsp/popup/agencyFeePop.jsp",
+     "type": "text/html"
+    }
+   ]
+  }
+ ],
+ "lang": "en",
+ "errorCode": 404,
+ "title": "Not Found",
+ "description": [
+  "The requested domain was not found in the Registry or Registrar’s WHOIS Server.\n"
+ ]
+}

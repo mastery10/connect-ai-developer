@@ -1,0 +1,3 @@
+# Automated scraping of this site is prohibited by our terms.
+User-agent: *
+Allow: /

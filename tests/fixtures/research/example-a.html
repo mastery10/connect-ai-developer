@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Example A 요가 예약 | 요금제</title>
+<meta name="description" content="요가 강사를 위한 수업 예약 도구">
+<script src="https://js.tosspayments.com/v2/standard"></script>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><nav><a href="/">홈</a> <a href="/pricing">요금제</a></nav></header>
+<main>
+  <h1>요금제</h1>
+  <p>14일 무료 체험, 카드 등록 없이 시작</p>
+  <section class="plans">
+    <div class="plan">
+      <h3>베이직</h3>
+      <p class="price"><span>₩9,900</span><span>/월</span></p>
+      <ul><li>수업 예약 무제한</li><li>알림 문자</li></ul>
+      <a class="cta" href="/signup">시작하기</a>
+    </div>
+    <div class="plan">
+      <h3>프로</h3>
+      <p class="price">₩29,000/월</p>
+      <p>연간 결제 ₩290,000/년</p>
+      <a class="cta" href="/signup?plan=pro">시작하기</a>
+    </div>
+  </section>
+</main>
+<footer><p>상호 Example A · 사업자등록번호 [빈칸]</p></footer>
+<script>
+  const widget = TossPayments(window.CLIENT_KEY);
+</script>
+</body>
+</html>

@@ -51,6 +51,8 @@ export function guardTestMode(env = process.env, providers = []) {
   if (providers.includes('paypal') && (env.PAYPAL_ENV || 'sandbox') !== 'sandbox') problems.push('PAYPAL_ENV must be sandbox');
   if (providers.includes('polar') && (env.POLAR_SERVER || 'sandbox') !== 'sandbox') problems.push('POLAR_SERVER must be sandbox');
   if (providers.includes('paddle') && env.PADDLE_API_KEY && !/^pdl_sdbx_/.test(env.PADDLE_API_KEY)) problems.push(`PADDLE_API_KEY is not a sandbox key (${mask(env.PADDLE_API_KEY)})`);
+  // PortOne keys carry no test/live mark: PORTONE_TEST=1 is the owner's word that the channel is a test channel
+  if (providers.includes('portone') && ![undefined, '', '1'].includes(env.PORTONE_TEST)) problems.push('PORTONE_TEST must be 1 (a test channel)');
   if (providers.includes('lemonsqueezy') && (env.LEMONSQUEEZY_TEST_MODE || '1') !== '1') problems.push('LEMONSQUEEZY_TEST_MODE must be 1');
   if (problems.length) throw new Error('Test mode only. ' + problems.join('; ') + '. Use test keys (sk_test_, test_sk_, pdl_sdbx_, sandbox). Going live is your own step, see README.');
   return true;

@@ -28,6 +28,13 @@ export function sessionCookie(token, {secure = false, maxAge = 60 * 60 * 24 * 14
 
 export function makeAuth(store, {secure = false} = {}) {
   const tries = new Map(); // ip -> {n, until}
+  // a new session for someone already proven (a password, or a social login). An account made by a social
+  // login has no password: checkPassword is false for it, so it signs in only through that login.
+  async function startSession(user) {
+    const token = crypto.randomBytes(32).toString('base64url');
+    await store.put('sessions', sha(token), {user: user.id, csrf: crypto.randomBytes(16).toString('hex'), created: new Date().toISOString(), expires: Date.now() + 14 * 86400000});
+    return {user, token, cookie: sessionCookie(token, {secure})};
+  }
   return {
     async signUp(email, password) {
       email = String(email || '').trim().toLowerCase();
@@ -47,10 +54,9 @@ export function makeAuth(store, {secure = false} = {}) {
         throw new Error('이메일이나 비밀번호가 맞지 않아요');
       }
       tries.delete(ip);
-      const token = crypto.randomBytes(32).toString('base64url');
-      await store.put('sessions', sha(token), {user: user.id, csrf: crypto.randomBytes(16).toString('hex'), created: new Date().toISOString(), expires: Date.now() + 14 * 86400000});
-      return {user, token, cookie: sessionCookie(token, {secure})};
+      return startSession(user);
     },
+    startSession,
     async current(req) {
       const token = cookies(req).sid;
       if (!token) return null;
